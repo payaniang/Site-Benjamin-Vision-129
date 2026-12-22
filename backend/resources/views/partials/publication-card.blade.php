@@ -7,11 +7,11 @@
         <div class="publication-media">
             @if(in_array(strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm']))
                 <video class="publication-video" controls playsinline preload="metadata">
-                    <source src="{{ asset($post->media_path) }}">
+                    <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}">
                     Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                 </video>
             @else
-                <img class="publication-image" src="{{ asset($post->media_path) }}" alt="{{ $post->title }}">
+                <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}">
             @endif
         </div>
     @else

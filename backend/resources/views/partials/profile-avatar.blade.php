@@ -10,10 +10,10 @@
 @endphp
 @if($photoPath)
     <button class="profile-avatar {{ $sizeClass }} profile-avatar-trigger" type="button"
-        data-profile-photo="{{ asset('storage/'.$photoPath) }}"
+        data-profile-photo="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}"
         data-profile-name="{{ $profileName }}"
         aria-label="Agrandir la photo de profil de {{ $profileName }}">
-        <img src="{{ asset('storage/'.$photoPath) }}" alt="">
+        <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}" alt="">
     </button>
 @else
     <span class="profile-avatar {{ $sizeClass }}" role="img" aria-label="{{ $profileName ? 'Photo de profil de '.$profileName : 'Photo de profil' }}">

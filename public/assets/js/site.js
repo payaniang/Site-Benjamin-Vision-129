@@ -92,6 +92,66 @@ if (approvalStatus) {
     checkApproval();
 }
 
+const splashScreen = document.querySelector('[data-splash-screen]');
+
+if (splashScreen) {
+    const countdownDisplay = splashScreen.querySelector('[data-splash-countdown]');
+    const pageRegions = [
+        ...document.querySelectorAll('body > header, body > footer, main > *:not([data-splash-screen])'),
+    ];
+    let secondsRemaining = 30;
+    let isDismissing = false;
+    let countdownInterval;
+    let dismissTimeout;
+
+    pageRegions.forEach((region) => {
+        region.inert = true;
+    });
+    document.documentElement.classList.add('splash-open');
+    document.body.classList.add('splash-open');
+
+    const dismissSplash = () => {
+        if (isDismissing) {
+            return;
+        }
+
+        isDismissing = true;
+        window.clearInterval(countdownInterval);
+        window.clearTimeout(dismissTimeout);
+        pageRegions.forEach((region) => {
+            region.inert = false;
+        });
+        document.documentElement.classList.remove('splash-open');
+        document.body.classList.remove('splash-open');
+        splashScreen.classList.add('is-leaving');
+        window.setTimeout(() => splashScreen.remove(), 600);
+    };
+
+    const enterButton = splashScreen.querySelector('[data-splash-enter]');
+    splashScreen.addEventListener('click', dismissSplash);
+    enterButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        dismissSplash();
+    });
+    splashScreen.addEventListener('keydown', (event) => {
+        if (['Enter', ' ', 'Escape'].includes(event.key)) {
+            event.preventDefault();
+            dismissSplash();
+        }
+    });
+
+    countdownInterval = window.setInterval(() => {
+        secondsRemaining -= 1;
+        countdownDisplay.textContent = String(secondsRemaining);
+
+        if (secondsRemaining <= 0) {
+            dismissSplash();
+        }
+    }, 1000);
+    dismissTimeout = window.setTimeout(dismissSplash, 30_000);
+    enterButton.focus({ preventScroll: true });
+}
+
 const profilePhotoDialog = document.querySelector('#profile-photo-dialog');
 
 if (profilePhotoDialog) {

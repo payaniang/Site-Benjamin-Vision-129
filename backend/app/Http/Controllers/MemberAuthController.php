@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\MembershipApplication;
 use App\Support\PhoneNumber;
+use App\Support\VercelBlobStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class MemberAuthController extends Controller
 {
+    public function __construct(private readonly VercelBlobStorage $blobStorage)
+    {
+    }
+
     public function loginForm(Request $request)
     {
         if ($request->session()->has('member_id')) {
@@ -175,7 +179,7 @@ class MemberAuthController extends Controller
         $member->fill($data);
 
         if ($profilePhoto) {
-            $newProfilePhotoPath = $profilePhoto->store('profile-photos/members', 'public');
+            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
@@ -186,7 +190,7 @@ class MemberAuthController extends Controller
         $member->save();
 
         if ($profilePhoto && $oldProfilePhotoPath) {
-            Storage::disk('public')->delete($oldProfilePhotoPath);
+            $this->blobStorage->deletePublic($oldProfilePhotoPath);
         }
 
         return redirect()->route('member.profile.edit')->with('success', 'Votre profil a été mis à jour.');

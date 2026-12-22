@@ -3,6 +3,44 @@
 @section('title', 'Benjamin Vision 129 — Accueil')
 
 @section('content')
+    <div class="splash-screen" data-splash-screen role="dialog" aria-modal="true" aria-labelledby="splash-title" tabindex="-1">
+        <div class="splash-screen-content">
+            <p class="splash-brand">BENJAMIN <strong>VISION 129</strong></p>
+            <svg class="splash-logo" viewBox="0 0 540 240" role="img" aria-label="Logo Vision 129 en tracé animé">
+                <defs>
+                    <path id="splash-logo-tagline-arc" d="M 137 67 Q 270 9 403 67"/>
+                    <linearGradient id="splash-logo-stroke" x1="0" x2="1">
+                        <stop offset="0" stop-color="#a9d792"/>
+                        <stop offset=".52" stop-color="#fff5d5"/>
+                        <stop offset="1" stop-color="#78cf91"/>
+                    </linearGradient>
+                </defs>
+                <text class="splash-logo-tagline">
+                    <textPath href="#splash-logo-tagline-arc" startOffset="50%" text-anchor="middle">AU SERVICE DU MAHDI (PSL)</textPath>
+                </text>
+                <path class="splash-logo-line" d="M 38 119 C 100 164 180 198 270 204 C 360 198 440 164 502 119"/>
+                <path class="splash-logo-line splash-logo-inner-line" d="M 76 139 C 137 171 207 190 270 191 C 333 190 403 171 464 139"/>
+                <text class="splash-logo-word" x="270" y="142" text-anchor="middle">VISION 129</text>
+                <path class="splash-logo-line splash-logo-tip" d="M 249 187 L 270 214 L 291 187"/>
+            </svg>
+            <h1 id="splash-title">Ensemble, au service de <em>Seydina Limamou Laye</em></h1>
+            <ul class="splash-values" aria-label="Les valeurs de Benjamin Vision 129">
+                <li><span class="splash-value-mark" aria-hidden="true">✦</span><span>Vivre notre foi</span></li>
+                <li><span class="splash-value-mark" aria-hidden="true">✦</span><span>Servir ensemble</span></li>
+                <li><span class="splash-value-mark" aria-hidden="true">✦</span><span>Transmettre nos valeurs</span></li>
+                <li><span class="splash-value-mark" aria-hidden="true">✦</span><span>Rassembler la communauté</span></li>
+            </ul>
+            <button class="splash-enter" type="button" data-splash-enter>
+                Entrer sur le site <span aria-hidden="true">↗</span>
+            </button>
+            <p class="splash-timer">
+                Accès automatique dans <strong data-splash-countdown>30</strong> secondes
+            </p>
+            <div class="splash-progress" aria-hidden="true"><span></span></div>
+            <p class="splash-hint">Touchez l’écran pour continuer</p>
+        </div>
+    </div>
+
     @php($isAdministrator = auth()->check() && auth()->user()->is_admin)
     @php($isMember = session()->has('member_id'))
     <section class="hero" aria-label="Mausolée de Seydina Limamou Laye en arrière-plan">

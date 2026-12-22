@@ -12,19 +12,23 @@ use App\Models\MembershipApplication;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\PhoneNumber;
+use App\Support\VercelBlobStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class AdminController extends Controller
 {
+    public function __construct(private readonly VercelBlobStorage $blobStorage)
+    {
+    }
+
     public function loginForm()
     {
         if (Auth::check() && Auth::user()->is_admin) {
@@ -151,7 +155,7 @@ class AdminController extends Controller
         $administrator->fill($data);
 
         if ($profilePhoto) {
-            $newProfilePhotoPath = $profilePhoto->store('profile-photos/administrators', 'public');
+            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/administrators');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
@@ -166,7 +170,7 @@ class AdminController extends Controller
         $administrator->save();
 
         if ($profilePhoto && $oldProfilePhotoPath) {
-            Storage::disk('public')->delete($oldProfilePhotoPath);
+            $this->blobStorage->deletePublic($oldProfilePhotoPath);
         }
 
         if ($newPassword) {
@@ -244,7 +248,12 @@ class AdminController extends Controller
         ]);
 
         $oldMediaPath = $post->media_path;
-        $newMediaPath = $request->file('media')?->store('publications', 'public');
+        $media = $request->file('media');
+        $newMediaPath = $media ? $this->blobStorage->storePublic($media, 'publications') : null;
+        if ($media && ! $newMediaPath) {
+            throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+        }
+
         $post->fill([
             'title' => $data['title'],
             'body' => $data['body'] ?? null,
@@ -255,7 +264,7 @@ class AdminController extends Controller
         ])->save();
 
         if ($oldMediaPath && ($newMediaPath || $request->boolean('remove_media'))) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $oldMediaPath));
+            $this->blobStorage->deletePublic($oldMediaPath);
         }
 
         return redirect()->route('admin.posts.index')->with('success', 'Publication modifiée.');
@@ -295,7 +304,11 @@ class AdminController extends Controller
             'media' => 'nullable|file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
         ]);
 
-        $path = $request->file('media')?->store('publications', 'public');
+        $media = $request->file('media');
+        $path = $media ? $this->blobStorage->storePublic($media, 'publications') : null;
+        if ($media && ! $path) {
+            throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+        }
 
         Post::create([
             'title' => $data['title'],
@@ -311,7 +324,7 @@ class AdminController extends Controller
     public function deletePost(Post $post)
     {
         if ($post->media_path) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $post->media_path));
+            $this->blobStorage->deletePublic($post->media_path);
         }
 
         $post->delete();
@@ -389,7 +402,7 @@ class AdminController extends Controller
             $file = $request->file('media');
             $mimeType = $file->getMimeType() ?? '';
             $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
-            $path = $file->store('events', 'public');
+            $path = $this->blobStorage->storePublic($file, 'events');
 
             if (! $path) {
                 throw new \RuntimeException('Le fichier de l’événement n’a pas pu être enregistré.');
@@ -413,11 +426,11 @@ class AdminController extends Controller
     private function clearEventMedia(Event $event): void
     {
         if ($event->media_path) {
-            Storage::disk('public')->delete($event->media_path);
+            $this->blobStorage->deletePublic($event->media_path);
         }
 
         if ($event->poster_path) {
-            Storage::disk('public')->delete($event->poster_path);
+            $this->blobStorage->deletePublic($event->poster_path);
         }
 
         $event->media_path = null;
@@ -429,11 +442,11 @@ class AdminController extends Controller
     public function deleteEvent(Event $event)
     {
         if ($event->media_path) {
-            Storage::disk('public')->delete($event->media_path);
+            $this->blobStorage->deletePublic($event->media_path);
         }
 
         if ($event->poster_path) {
-            Storage::disk('public')->delete($event->poster_path);
+            $this->blobStorage->deletePublic($event->poster_path);
         }
 
         $event->delete();
@@ -464,10 +477,15 @@ class AdminController extends Controller
                 ? 'image'
                 : (Str::startsWith($mimeType, 'audio/') ? 'audio' : 'video');
 
+            $path = $this->blobStorage->storePublic($file, 'event-phases/'.$event->id);
+            if (! $path) {
+                throw new RuntimeException('Un fichier de suivi n’a pas pu être enregistré.');
+            }
+
             EventPhaseMedia::create([
                 'event_phase_id' => $phase->id,
                 'media_type' => $mediaType,
-                'file_path' => $file->store('event-phases/'.$event->id, 'public'),
+                'file_path' => $path,
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
             ]);
         }
@@ -537,7 +555,9 @@ class AdminController extends Controller
 
         $commission = Commission::findOrFail($data['commission_id']);
         $attachment = $request->file('attachment');
-        $attachmentPath = $attachment?->store('commission-followups', 'local');
+        $attachmentPath = $attachment
+            ? $this->blobStorage->storePrivate($attachment, 'commission-followups')
+            : null;
 
         if ($attachment && ! $attachmentPath) {
             throw new RuntimeException('Le fichier du suivi n’a pas pu être enregistré.');
@@ -584,7 +604,9 @@ class AdminController extends Controller
         ]);
 
         $attachment = $request->file('attachment');
-        $newAttachmentPath = $attachment?->store('commission-followups', 'local');
+        $newAttachmentPath = $attachment
+            ? $this->blobStorage->storePrivate($attachment, 'commission-followups')
+            : null;
         if ($attachment && ! $newAttachmentPath) {
             throw new RuntimeException('Le fichier du suivi n’a pas pu être enregistré.');
         }
@@ -615,7 +637,7 @@ class AdminController extends Controller
         ])->save();
 
         if ($oldAttachmentPath && ($newAttachmentPath || $removeAttachment)) {
-            Storage::disk('local')->delete($oldAttachmentPath);
+            $this->blobStorage->deletePrivate($oldAttachmentPath);
         }
 
         return redirect()->route('admin.followups.index')->with('success', 'Suivi modifié.');
@@ -626,7 +648,7 @@ class AdminController extends Controller
         $this->ensureFollowUpOwner($request, $followUp);
 
         if ($followUp->attachment_path) {
-            Storage::disk('local')->delete($followUp->attachment_path);
+            $this->blobStorage->deletePrivate($followUp->attachment_path);
         }
 
         $followUp->delete();
@@ -642,12 +664,9 @@ class AdminController extends Controller
     public function viewFollowUpAttachment(CommissionFollowUp $followUp)
     {
         abort_unless($followUp->attachment_path, 404);
-        abort_unless(Storage::disk('local')->exists($followUp->attachment_path), 404);
-
-        return Storage::disk('local')->response(
+        return $this->blobStorage->privateFileResponse(
             $followUp->attachment_path,
             $followUp->attachment_name ?? 'document',
-            [],
             'inline'
         );
     }
@@ -655,11 +674,10 @@ class AdminController extends Controller
     public function downloadFollowUpAttachment(CommissionFollowUp $followUp)
     {
         abort_unless($followUp->attachment_path, 404);
-        abort_unless(Storage::disk('local')->exists($followUp->attachment_path), 404);
-
-        return Storage::disk('local')->download(
+        return $this->blobStorage->privateFileResponse(
             $followUp->attachment_path,
-            $followUp->attachment_name ?? 'document'
+            $followUp->attachment_name ?? 'document',
+            'attachment'
         );
     }
 
@@ -729,7 +747,7 @@ class AdminController extends Controller
         $member->save();
 
         if ($profilePhoto) {
-            $newProfilePhotoPath = $profilePhoto->store('profile-photos/members', 'public');
+            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
@@ -738,7 +756,7 @@ class AdminController extends Controller
             $member->save();
 
             if ($oldProfilePhotoPath) {
-                Storage::disk('public')->delete($oldProfilePhotoPath);
+                $this->blobStorage->deletePublic($oldProfilePhotoPath);
             }
         }
     }
@@ -746,7 +764,7 @@ class AdminController extends Controller
     public function deleteMember(Member $member)
     {
         if ($member->profile_photo_path) {
-            Storage::disk('public')->delete($member->profile_photo_path);
+            $this->blobStorage->deletePublic($member->profile_photo_path);
         }
 
         $member->delete();

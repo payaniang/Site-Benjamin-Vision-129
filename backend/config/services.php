@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'vercel_blob' => [
+        'required' => env('VERCEL_BLOB_REQUIRED', false),
+        'public_token' => env('BLOB_PUBLIC_READ_WRITE_TOKEN'),
+        'private_token' => env('BLOB_PRIVATE_READ_WRITE_TOKEN'),
+    ],
+
 ];

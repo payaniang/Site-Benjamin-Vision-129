@@ -26,6 +26,14 @@ class ExampleTest extends TestCase
         $this->get('/')->assertOk();
     }
 
+    public function test_splash_url_displays_the_splash_with_a_30_second_countdown(): void
+    {
+        $this->get('/splash')
+            ->assertOk()
+            ->assertSee('data-splash-screen', false)
+            ->assertSee('data-splash-countdown>30</strong>', false);
+    }
+
     public function test_commissions_are_not_listed_on_the_homepage(): void
     {
         Commission::create(['name' => 'Commission confidentielle']);
@@ -62,6 +70,11 @@ class ExampleTest extends TestCase
             ->assertSee('Découvrir nos événements')
             ->assertSee('Rejoindre l’association')
             ->assertSee('class="ticker-track"', false)
+            ->assertSee('data-splash-screen', false)
+            ->assertSee('aria-label="Logo Vision 129 en tracé animé"', false)
+            ->assertSee('Vivre notre foi')
+            ->assertSee('Servir ensemble')
+            ->assertSee('Transmettre nos valeurs')
             ->assertSee('Se connecter')
             ->assertSee('Devenir membre')
             ->assertDontSee('hero-stats')

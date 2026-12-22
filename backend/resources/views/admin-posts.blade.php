@@ -21,11 +21,11 @@
                     <div class="admin-post-media">
                         @if(in_array(strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm']))
                             <video controls playsinline preload="metadata">
-                                <source src="{{ asset($post->media_path) }}">
+                                <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}">
                                 Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                             </video>
                         @else
-                            <img src="{{ asset($post->media_path) }}" alt="{{ $post->title }}">
+                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}">
                         @endif
                     </div>
                 @endif

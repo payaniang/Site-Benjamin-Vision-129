@@ -8,6 +8,7 @@ use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/splash', [PublicController::class, 'home'])->name('splash');
 Route::get('/actualites', [PublicController::class, 'publications'])->name('publications');
 Route::get('/evenements', [PublicController::class, 'events'])->name('events');
 Route::get('/evenements/{event}', [PublicController::class, 'eventShow'])->name('events.show');

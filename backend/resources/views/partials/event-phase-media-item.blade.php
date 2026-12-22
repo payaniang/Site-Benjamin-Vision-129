@@ -1,17 +1,17 @@
 <article class="phase-gallery-card">
     <div class="phase-gallery-media">
         @if($item->media_type === 'image')
-            <a href="{{ asset('storage/'.$item->file_path) }}" target="_blank" rel="noopener noreferrer">
-                <img src="{{ asset('storage/'.$item->file_path) }}" alt="{{ $item->original_name }}">
+            <a href="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}" target="_blank" rel="noopener noreferrer">
+                <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}" alt="{{ $item->original_name }}">
             </a>
         @elseif($item->media_type === 'audio')
             <audio controls preload="metadata">
-                <source src="{{ asset('storage/'.$item->file_path) }}">
+                <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}">
                 Votre navigateur ne prend pas en charge la lecture audio.
             </audio>
         @else
             <video controls playsinline preload="metadata">
-                <source src="{{ asset('storage/'.$item->file_path) }}">
+                <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}">
                 Votre navigateur ne prend pas en charge la lecture vidéo.
             </video>
         @endif
