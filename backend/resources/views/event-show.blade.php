@@ -8,7 +8,7 @@
             @include('partials.event-media', ['event' => $event])
         </div>
         <div class="event-show-content">
-            <span class="tag">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
+            <span class="event-status">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
             <h1>{{ $event->title }}</h1>
             <p class="event-show-date">
                 {{ $event->starts_at->format('d/m/Y') }}

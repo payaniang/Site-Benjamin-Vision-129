@@ -391,14 +391,23 @@ body {
     position: absolute;
     top: 16px;
     left: 16px;
-    padding: 8px 11px;
+}
+
+.event-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 2px solid #a9d792;
     border-radius: 999px;
-    background: #fff;
-    color: var(--green);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .07em;
-    box-shadow: 0 4px 14px rgb(16 37 31 / 12%);
+    background: #0c6b45;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: .04em;
+    line-height: 1.1;
+    box-shadow: 0 4px 14px rgb(16 37 31 / 20%);
 }
 
 .home-event-content {

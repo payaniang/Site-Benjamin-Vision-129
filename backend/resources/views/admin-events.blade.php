@@ -14,7 +14,7 @@
                 <div class="admin-event-summary">
                     <div class="event-date"><b>{{ $event->starts_at->format('d') }}</b><span>{{ strtoupper($event->starts_at->translatedFormat('M Y')) }}</span></div>
                     <div>
-                        <span class="tag">{{ $event->statusLabel() }}</span>
+                        <span class="event-status">{{ $event->statusLabel() }}</span>
                         <h2>{{ $event->title }}</h2>
                         <p>{{ $event->starts_at->format('d.m.Y') }} · {{ $event->location }}</p>
                     </div>

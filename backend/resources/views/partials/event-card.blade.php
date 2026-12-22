@@ -5,7 +5,7 @@
     <a class="home-event-card" href="{{ route('events.show', $event) }}" aria-label="Voir les détails de {{ $event->title }}">
         <div class="home-event-cover">
             @include('partials.event-media', ['event' => $event, 'thumbnailOnly' => true])
-            <span class="home-event-badge">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
+            <span class="home-event-badge event-status">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
         </div>
         <div class="home-event-content">
             <span class="home-event-date">
