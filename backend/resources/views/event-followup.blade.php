@@ -6,7 +6,7 @@
     <section class="page-hero event-phase-hero">
         <span class="eyebrow">Suivi complet de l’événement</span>
         <h1>{{ $event->title }}</h1>
-        <p>{{ $event->starts_at->format('d.m.Y à H:i') }} · {{ $event->location }}</p>
+        <p>{{ $event->starts_at->format('d.m.Y') }} · {{ $event->location }}</p>
         <p>{{ $mediaCount }} média{{ $mediaCount > 1 ? 's' : '' }} · Avant, pendant et après</p>
     </section>
 

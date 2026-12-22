@@ -27,9 +27,9 @@
                 <input name="title" required maxlength="180" value="{{ old('title', $event->title) }}" placeholder="Ex. : Journée de solidarité">
             </label>
             <div class="form-row">
-                <label>Date et heure
-                    <input type="datetime-local" name="starts_at" required
-                        value="{{ old('starts_at', $event->exists ? $event->starts_at->format('Y-m-d\TH:i') : '') }}">
+                <label>Date de début
+                    <input type="date" name="starts_at" required
+                        value="{{ old('starts_at', $event->exists ? $event->starts_at->format('Y-m-d') : '') }}">
                 </label>
                 <label>Lieu
                     <input name="location" required maxlength="180" value="{{ old('location', $event->location) }}" placeholder="Ville, adresse ou lieu de rendez-vous">
@@ -39,9 +39,9 @@
                 <textarea name="description" rows="4" maxlength="10000" placeholder="Présentez brièvement cet événement">{{ old('description', $event->description) }}</textarea>
             </label>
             <div class="form-row">
-                <label>Heure de fin <span class="optional">(facultative)</span>
-                    <input type="datetime-local" name="ends_at"
-                        value="{{ old('ends_at', $event->ends_at?->format('Y-m-d\TH:i')) }}">
+                <label>Date de fin <span class="optional">(facultative)</span>
+                    <input type="date" name="ends_at"
+                        value="{{ old('ends_at', $event->ends_at?->format('Y-m-d')) }}">
                 </label>
                 <label>Image, vidéo ou document <span class="optional">(facultatif)</span>
                     <input type="file" name="media" accept="image/*,video/mp4,video/quicktime,video/webm,video/x-msvideo,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx">

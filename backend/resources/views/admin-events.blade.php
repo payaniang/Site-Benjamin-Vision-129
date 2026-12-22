@@ -14,9 +14,9 @@
                 <div class="admin-event-summary">
                     <div class="event-date"><b>{{ $event->starts_at->format('d') }}</b><span>{{ strtoupper($event->starts_at->translatedFormat('M Y')) }}</span></div>
                     <div>
-                        <span class="tag">{{ $event->starts_at->isFuture() ? 'À VENIR' : 'PASSÉ' }}</span>
+                        <span class="tag">{{ $event->statusLabel() }}</span>
                         <h2>{{ $event->title }}</h2>
-                        <p>{{ $event->starts_at->format('d.m.Y à H:i') }} · {{ $event->location }}</p>
+                        <p>{{ $event->starts_at->format('d.m.Y') }} · {{ $event->location }}</p>
                     </div>
                     <div class="event-admin-actions">
                         <a class="button button-secondary small-button" href="{{ route('admin.event.edit', $event) }}">Modifier</a>

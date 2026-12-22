@@ -18,6 +18,29 @@ class Event extends Model
 
     protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime'];
 
+    public function status(): string
+    {
+        $today = now()->startOfDay();
+        $startDate = $this->starts_at->copy()->startOfDay();
+
+        if ($today->lt($startDate)) {
+            return 'upcoming';
+        }
+
+        $endDate = ($this->ends_at ?? $this->starts_at)->copy()->startOfDay();
+
+        return $today->lte($endDate) ? 'ongoing' : 'past';
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status()) {
+            'upcoming' => 'À VENIR',
+            'ongoing' => 'EN COURS',
+            default => 'PASSÉ',
+        };
+    }
+
     public function phases()
     {
         return $this->hasMany(EventPhase::class)

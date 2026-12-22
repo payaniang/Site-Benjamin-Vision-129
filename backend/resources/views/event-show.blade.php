@@ -8,19 +8,19 @@
             @include('partials.event-media', ['event' => $event])
         </div>
         <div class="event-show-content">
-            <span class="tag">{{ $event->starts_at->isFuture() ? 'À VENIR' : 'ÉVÉNEMENT PASSÉ' }}</span>
+            <span class="tag">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
             <h1>{{ $event->title }}</h1>
             <p class="event-show-date">
-                {{ $event->starts_at->format('d/m/Y à H:i') }}
+                {{ $event->starts_at->format('d/m/Y') }}
                 @if($event->ends_at)
-                    · Fin prévue le {{ $event->ends_at->format('d/m/Y à H:i') }}
+                    · Fin prévue le {{ $event->ends_at->format('d/m/Y') }}
                 @endif
             </p>
             <p class="event-show-location">⌖ {{ $event->location ?: 'Lieu à confirmer' }}</p>
             @if($event->description)
                 <p class="event-show-description">{{ $event->description }}</p>
             @endif
-            @if($event->starts_at->isFuture())
+            @if($event->status() === 'upcoming')
                 <div class="countdown" data-date="{{ $event->starts_at->toIso8601String() }}"></div>
             @endif
             @if($event->media_url)

@@ -5,7 +5,7 @@
     <a class="home-event-card" href="{{ route('events.show', $event) }}" aria-label="Voir les détails de {{ $event->title }}">
         <div class="home-event-cover">
             @include('partials.event-media', ['event' => $event, 'thumbnailOnly' => true])
-            <span class="home-event-badge">{{ $event->starts_at->isFuture() ? 'À VENIR' : 'ÉVÉNEMENT PASSÉ' }}</span>
+            <span class="home-event-badge">{{ $event->status() === 'past' ? 'ÉVÉNEMENT PASSÉ' : $event->statusLabel() }}</span>
         </div>
         <div class="home-event-content">
             <span class="home-event-date">
@@ -16,7 +16,7 @@
                 @if($event->ends_at && $event->ends_at->toDateString() !== $event->starts_at->toDateString())
                     Du {{ $event->starts_at->format('d/m/Y') }} au {{ $event->ends_at->format('d/m/Y') }}
                 @else
-                    {{ $event->starts_at->format('d/m/Y à H:i') }}
+                    {{ $event->starts_at->format('d/m/Y') }}
                 @endif
             </span>
             <h3>{{ $event->title }}</h3>
@@ -27,7 +27,7 @@
             @if($event->description)
                 <p>{{ $event->description }}</p>
             @endif
-            @if($event->starts_at->isFuture())
+            @if($event->status() === 'upcoming')
                 <div class="home-event-countdown countdown" data-date="{{ $event->starts_at->toIso8601String() }}"></div>
             @endif
             <span class="home-event-more">Voir les détails <span aria-hidden="true">↗</span></span>

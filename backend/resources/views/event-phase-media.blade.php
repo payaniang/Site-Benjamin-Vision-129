@@ -6,7 +6,7 @@
     <section class="page-hero event-phase-hero">
         <span class="eyebrow">Événement : {{ $event->title }}</span>
         <h1>Phase <em>{{ $phaseLabel }}</em></h1>
-        <p>{{ $event->starts_at->format('d.m.Y à H:i') }} · {{ $event->location }}</p>
+        <p>{{ $event->starts_at->format('d.m.Y') }} · {{ $event->location }}</p>
     </section>
 
     <section class="section phase-gallery-page">

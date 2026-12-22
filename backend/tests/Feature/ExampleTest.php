@@ -127,6 +127,46 @@ class ExampleTest extends TestCase
             ->assertSee('tel:+221789184034', false);
     }
 
+    public function test_event_status_uses_start_and_end_dates_without_times(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 22)->setTime(12, 0));
+
+        $upcoming = Event::create([
+            'title' => 'Événement à venir',
+            'starts_at' => '2026-12-23',
+            'location' => 'Dakar',
+        ]);
+        $ongoing = Event::create([
+            'title' => 'Événement en cours',
+            'starts_at' => '2026-12-20',
+            'ends_at' => '2026-12-22',
+            'location' => 'Dakar',
+        ]);
+        $singleDay = Event::create([
+            'title' => 'Événement sans date de fin',
+            'starts_at' => '2026-12-22',
+            'location' => 'Dakar',
+        ]);
+        $past = Event::create([
+            'title' => 'Événement terminé',
+            'starts_at' => '2026-12-20',
+            'ends_at' => '2026-12-21',
+            'location' => 'Dakar',
+        ]);
+
+        $this->assertSame('upcoming', $upcoming->status());
+        $this->assertSame('ongoing', $ongoing->status());
+        $this->assertSame('ongoing', $singleDay->status());
+        $this->assertSame('past', $past->status());
+
+        $this->get(route('events'))
+            ->assertOk()
+            ->assertSee('À VENIR')
+            ->assertSee('EN COURS')
+            ->assertSee('ÉVÉNEMENT PASSÉ')
+            ->assertDontSee('à H:i');
+    }
+
     public function test_homepage_event_cards_open_a_public_detail_page_with_phase_information(): void
     {
         $event = Event::create([
@@ -859,7 +899,11 @@ class ExampleTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin);
 
-        $this->get(route('admin.event.create'))->assertOk();
+        $this->get(route('admin.event.create'))
+            ->assertOk()
+            ->assertSee('type="date" name="starts_at"', false)
+            ->assertSee('type="date" name="ends_at"', false)
+            ->assertDontSee('datetime-local', false);
 
         $this->post(route('admin.event.store'), [
             'title' => 'Assemblée de test',
