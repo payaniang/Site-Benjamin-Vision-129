@@ -4246,3 +4246,148 @@ body.splash-open {
         stroke-dashoffset: 0;
     }
 }
+
+@media (max-width: 800px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    .hero {
+        padding: 40px 20px 76px;
+        background-position: 62% center;
+    }
+
+    .hero h1 {
+        max-width: 100%;
+        font-size: clamp(34px, 9vw, 40px);
+        line-height: 1.12;
+        letter-spacing: -.045em;
+    }
+
+    .hero .hero-copy > .eyebrow {
+        font-size: 11px;
+        line-height: 1.5;
+        letter-spacing: .14em;
+    }
+
+    .hero .hero-copy > p {
+        max-width: 38ch;
+        font-size: 15px;
+        line-height: 1.65;
+    }
+
+    .section,
+    .values-section,
+    .contact-section,
+    .join {
+        padding-right: 20px;
+        padding-left: 20px;
+    }
+
+    .section-head h2,
+    .values-header h2,
+    .contact-intro h2,
+    .about h2,
+    .join h2,
+    .page-hero h1 {
+        font-size: clamp(27px, 7vw, 34px);
+        line-height: 1.15;
+    }
+
+    .section p,
+    .values-section p,
+    .contact-section p,
+    .join p {
+        font-size: 14px;
+        line-height: 1.65;
+    }
+
+    .join-steps small,
+    .contact-label {
+        font-size: 13px;
+    }
+
+    form,
+    .login-card,
+    .admin-card,
+    .phase-form,
+    .event-editor,
+    .application-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    form label,
+    .join label,
+    .admin-card label,
+    .login-card label,
+    .member-form label,
+    .event-editor label,
+    .phase-form label,
+    .application-card label {
+        font-size: 14px;
+        line-height: 1.45;
+    }
+
+    :is(
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+        select,
+        textarea
+    ) {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        font-size: 16px;
+        line-height: 1.4;
+    }
+
+    textarea {
+        min-height: 120px;
+    }
+
+    input[type="file"] {
+        max-width: 100%;
+    }
+
+    button,
+    .button,
+    input[type="submit"],
+    input[type="button"] {
+        min-height: 48px;
+    }
+
+    .button,
+    button.danger {
+        font-size: 14px;
+    }
+
+    .login-wrap {
+        min-height: 0;
+        padding: 32px 16px 44px;
+    }
+
+    .login-card {
+        width: 100%;
+        padding: 24px 20px;
+    }
+
+    .login-card h1 {
+        font-size: 26px;
+    }
+
+    .login-card > p,
+    .login-card > small,
+    .member-credentials-note,
+    .join form > small {
+        font-size: 13px;
+    }
+
+    .form-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+}
