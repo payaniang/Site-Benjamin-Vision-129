@@ -13,7 +13,7 @@
         data-profile-photo="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}"
         data-profile-name="{{ $profileName }}"
         aria-label="Agrandir la photo de profil de {{ $profileName }}">
-        <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}" alt="">
+        <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}" alt="" loading="lazy" decoding="async">
     </button>
 @else
     <span class="profile-avatar {{ $sizeClass }}" role="img" aria-label="{{ $profileName ? 'Photo de profil de '.$profileName : 'Photo de profil' }}">

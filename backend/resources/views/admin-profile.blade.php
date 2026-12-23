@@ -12,17 +12,22 @@
     </section>
 
     <section class="section event-form-section">
-        <form class="event-editor" method="post" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data">
+        <form class="event-editor" method="post" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data"
+            data-profile-photo-upload data-profile-photo-upload-token-url="{{ route('admin.profile.photo-upload-token') }}">
             @csrf
             @method('put')
+            <input type="hidden" name="uploaded_profile_photo_path" value="{{ old('uploaded_profile_photo_path') }}">
+            <input type="hidden" name="uploaded_profile_photo_name" value="{{ old('uploaded_profile_photo_name') }}">
+            <input type="hidden" name="uploaded_profile_photo_signature" value="{{ old('uploaded_profile_photo_signature') }}">
             <div class="event-editor-heading">
                 <div><span class="eyebrow">Mes informations</span><h2>Coordonnées</h2></div>
             </div>
             <div class="profile-photo-field">
                 @include('partials.profile-avatar', ['profileName' => $administrator->name, 'photoPath' => $administrator->profile_photo_path, 'sizeClass' => 'profile-avatar-preview'])
                 <label>Photo de profil <span class="optional">(facultatif)</span>
-                    <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp">
+                    <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" data-profile-photo>
                     <small>JPG, PNG ou WebP · 5 Mo maximum.</small>
+                    <small data-profile-photo-upload-status role="status" aria-live="polite"></small>
                 </label>
             </div>
             <div class="form-row">

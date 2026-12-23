@@ -1808,6 +1808,135 @@ class ExampleTest extends TestCase
             ->assertSee(asset('storage/'.$administrator->profile_photo_path), false);
     }
 
+    public function test_member_profile_photo_can_be_uploaded_directly_and_requires_a_valid_signature(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $member = Member::create([
+            'first_name' => 'Awa',
+            'last_name' => 'Ndiaye',
+            'phone' => '771111111',
+            'city' => 'Dakar',
+            'password' => Hash::make('MemberPass123'),
+        ]);
+
+        $upload = $this->withSession(['member_id' => $member->id])
+            ->postJson(route('member.profile.photo-upload-token'), [
+                'name' => 'awa.png',
+                'size' => 1024,
+            ])
+            ->assertOk()
+            ->json();
+
+        $this->assertMatchesRegularExpression('#^profile-photos/members/[0-9a-f-]+\.png$#', $upload['pathname']);
+        $this->assertSame('image/png', $upload['content_type']);
+        preg_match('/^vercel_blob_client_publicstore_(.+)$/', $upload['client_token'], $matches);
+        $decodedToken = base64_decode($matches[1] ?? '', true);
+        $this->assertIsString($decodedToken);
+        [, $payload] = explode('.', $decodedToken, 2);
+        $constraints = json_decode(base64_decode($payload, true), true);
+        $this->assertSame(5120 * 1024, $constraints['maximumSizeInBytes']);
+        $this->assertSame(['image/png'], $constraints['allowedContentTypes']);
+        $this->withSession(['member_id' => $member->id])
+            ->postJson(route('member.profile.photo-upload-token'), [
+                'name' => 'trop-grande.png',
+                'size' => (5120 * 1024) + 1,
+            ])
+            ->assertUnprocessable();
+
+        $profileData = [
+            'first_name' => 'Awa',
+            'last_name' => 'Ndiaye',
+            'phone' => '771111111',
+            'city' => 'Dakar',
+            'uploaded_profile_photo_path' => $upload['pathname'],
+            'uploaded_profile_photo_name' => $upload['name'],
+            'uploaded_profile_photo_signature' => str_repeat('0', 64),
+        ];
+        $this->withSession(['member_id' => $member->id])
+            ->put(route('member.profile.update'), $profileData)
+            ->assertSessionHasErrors('profile_photo');
+        $this->assertNull($member->fresh()->profile_photo_path);
+
+        $profileData['uploaded_profile_photo_signature'] = $upload['signature'];
+        $this->withSession(['member_id' => $member->id])
+            ->put(route('member.profile.update'), $profileData)
+            ->assertRedirect(route('member.profile.edit'));
+        $this->assertSame($upload['pathname'], $member->fresh()->profile_photo_path);
+    }
+
+    public function test_administrator_and_admin_managed_member_photos_can_be_uploaded_directly(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $administrator = User::factory()->create([
+            'is_admin' => true,
+            'phone' => '7891840434',
+        ]);
+        $member = Member::create([
+            'first_name' => 'Moussa',
+            'last_name' => 'Fall',
+            'phone' => '770000123',
+            'city' => 'Dakar',
+        ]);
+
+        $this->actingAs($administrator);
+        $adminUpload = $this->postJson(route('admin.profile.photo-upload-token'), [
+            'name' => 'admin.webp',
+            'size' => 1024,
+        ])->assertOk()->json();
+
+        $this->put(route('admin.profile.update'), [
+            'name' => $administrator->name,
+            'email' => $administrator->email,
+            'phone' => $administrator->phone,
+            'uploaded_profile_photo_path' => $adminUpload['pathname'],
+            'uploaded_profile_photo_name' => $adminUpload['name'],
+            'uploaded_profile_photo_signature' => $adminUpload['signature'],
+        ])->assertRedirect(route('admin.profile.edit'));
+        $this->assertSame($adminUpload['pathname'], $administrator->fresh()->profile_photo_path);
+
+        $memberUpload = $this->postJson(route('admin.member.photo-upload-token'), [
+            'name' => 'moussa.jpg',
+            'size' => 1024,
+        ])->assertOk()->json();
+        $this->patch(route('admin.member.update', $member), [
+            'first_name' => 'Moussa',
+            'last_name' => 'Fall',
+            'phone' => '770000123',
+            'city' => 'Dakar',
+            'uploaded_profile_photo_path' => $memberUpload['pathname'],
+            'uploaded_profile_photo_name' => $memberUpload['name'],
+            'uploaded_profile_photo_signature' => $memberUpload['signature'],
+        ])->assertRedirect(route('admin.members.index'));
+        $this->assertSame($memberUpload['pathname'], $member->fresh()->profile_photo_path);
+    }
+
+    public function test_publication_images_are_lazy_loaded_and_videos_are_not_preloaded(): void
+    {
+        Post::create([
+            'title' => 'Image optimisée',
+            'type' => 'image',
+            'media_path' => 'publications/exemple.png',
+            'published_at' => now(),
+        ]);
+        Post::create([
+            'title' => 'Vidéo optimisée',
+            'type' => 'video',
+            'media_path' => 'publications/exemple.mp4',
+            'published_at' => now(),
+        ]);
+
+        $this->get(route('publications'))
+            ->assertOk()
+            ->assertSee('loading="lazy" decoding="async"', false)
+            ->assertSee('preload="none"', false);
+    }
+
     public function test_administrator_can_reset_a_member_password_but_cannot_view_the_existing_password(): void
     {
         Storage::fake('public');

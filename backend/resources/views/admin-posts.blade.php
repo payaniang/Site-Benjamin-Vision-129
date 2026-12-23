@@ -21,19 +21,19 @@
                 @if($post->media_path)
                     <div class="admin-post-media">
                         @if(in_array(strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm']))
-                            <video controls playsinline preload="metadata">
+                            <video controls playsinline preload="none">
                                 <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}">
                                 Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                             </video>
                         @else
-                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}">
+                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
                         @endif
                     </div>
                 @endif
                 @if($post->media->isNotEmpty())
                     <div class="admin-post-media">
                         @foreach($post->media as $image)
-                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}">
+                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
                         @endforeach
                     </div>
                 @endif

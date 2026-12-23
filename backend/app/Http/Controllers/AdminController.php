@@ -15,10 +15,10 @@ use App\Support\PhoneNumber;
 use App\Support\VercelBlobStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -28,6 +28,15 @@ class AdminController extends Controller
     private const MAX_EVENT_MEDIA_SIZE = 35840 * 1024;
 
     private const MAX_PUBLICATION_MEDIA_SIZE = 51200 * 1024;
+
+    private const MAX_PROFILE_PHOTO_SIZE = 5120 * 1024;
+
+    private const PROFILE_PHOTO_CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+    ];
 
     private const PUBLICATION_MEDIA_CONTENT_TYPES = [
         'jpg' => 'image/jpeg',
@@ -163,6 +172,55 @@ class AdminController extends Controller
         ]);
     }
 
+    public function createAdministratorProfilePhotoUploadToken(Request $request)
+    {
+        return $this->createProfilePhotoUploadToken($request, 'administrators');
+    }
+
+    public function createMemberProfilePhotoUploadToken(Request $request)
+    {
+        return $this->createProfilePhotoUploadToken($request, 'members');
+    }
+
+    private function createProfilePhotoUploadToken(Request $request, string $directory)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'size' => 'required|integer|min:1|max:'.self::MAX_PROFILE_PHOTO_SIZE,
+        ]);
+        $name = basename(str_replace('\\', '/', $data['name']));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $contentType = self::PROFILE_PHOTO_CONTENT_TYPES[$extension] ?? null;
+
+        if (! $contentType) {
+            throw ValidationException::withMessages([
+                'name' => 'Seules les images JPG, PNG ou WebP sont autorisées.',
+            ]);
+        }
+
+        $pathname = 'profile-photos/'.$directory.'/'.Str::uuid().'.'.$extension;
+        $upload = $this->blobStorage->createClientUploadToken(
+            $pathname,
+            [$contentType],
+            self::MAX_PROFILE_PHOTO_SIZE
+        );
+
+        if (! $upload) {
+            return response()->json([
+                'message' => 'Le stockage direct des photos n’est pas configuré.',
+            ], 503);
+        }
+
+        $safeName = Str::limit($name, 255, '');
+
+        return response()->json([
+            ...$upload,
+            'content_type' => $contentType,
+            'name' => $safeName,
+            'signature' => $this->mediaUploadSignature($pathname, $safeName),
+        ]);
+    }
+
     public function updateProfile(Request $request)
     {
         $administrator = $request->user();
@@ -174,6 +232,9 @@ class AdminController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($administrator->id)],
             'phone' => ['required', 'regex:/^\d{9,15}$/', Rule::unique('users', 'phone')->ignore($administrator->id)],
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'uploaded_profile_photo_path' => 'nullable|string|max:255',
+            'uploaded_profile_photo_name' => 'nullable|string|max:255',
+            'uploaded_profile_photo_signature' => 'nullable|string|size:64',
             'current_password' => 'required_with:new_password|current_password',
             'new_password' => 'nullable|string|min:8|confirmed',
         ], [
@@ -183,12 +244,27 @@ class AdminController extends Controller
 
         $newPassword = $data['new_password'] ?? null;
         $profilePhoto = $data['profile_photo'] ?? null;
-        unset($data['current_password'], $data['new_password'], $data['profile_photo']);
+        $uploadedProfilePhoto = $this->validatedUploadedProfilePhoto($data, 'administrators');
+        if ($profilePhoto && $uploadedProfilePhoto) {
+            throw ValidationException::withMessages([
+                'profile_photo' => 'Veuillez sélectionner la photo à envoyer à nouveau.',
+            ]);
+        }
+
+        unset(
+            $data['current_password'],
+            $data['new_password'],
+            $data['profile_photo'],
+            $data['uploaded_profile_photo_path'],
+            $data['uploaded_profile_photo_name'],
+            $data['uploaded_profile_photo_signature']
+        );
         $oldProfilePhotoPath = $administrator->profile_photo_path;
         $administrator->fill($data);
 
-        if ($profilePhoto) {
-            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/administrators');
+        if ($profilePhoto || $uploadedProfilePhoto) {
+            $newProfilePhotoPath = $uploadedProfilePhoto['file_path']
+                ?? $this->blobStorage->storePublic($profilePhoto, 'profile-photos/administrators');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
@@ -202,7 +278,7 @@ class AdminController extends Controller
 
         $administrator->save();
 
-        if ($profilePhoto && $oldProfilePhotoPath) {
+        if (($profilePhoto || $uploadedProfilePhoto) && $oldProfilePhotoPath) {
             $this->blobStorage->deletePublic($oldProfilePhotoPath);
         }
 
@@ -1010,6 +1086,9 @@ class AdminController extends Controller
             'city' => 'nullable|string|max:255',
             'commission_id' => 'nullable|exists:commissions,id',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'uploaded_profile_photo_path' => 'nullable|string|max:255',
+            'uploaded_profile_photo_name' => 'nullable|string|max:255',
+            'uploaded_profile_photo_signature' => 'nullable|string|size:64',
             'temporary_password' => $member?->exists
                 ? 'nullable|string|min:8|confirmed'
                 : 'prohibited',
@@ -1028,7 +1107,20 @@ class AdminController extends Controller
     {
         $temporaryPassword = $data['temporary_password'] ?? null;
         $profilePhoto = $data['profile_photo'] ?? null;
-        unset($data['temporary_password'], $data['profile_photo']);
+        $uploadedProfilePhoto = $this->validatedUploadedProfilePhoto($data, 'members');
+        if ($profilePhoto && $uploadedProfilePhoto) {
+            throw ValidationException::withMessages([
+                'profile_photo' => 'Veuillez sélectionner la photo à envoyer à nouveau.',
+            ]);
+        }
+
+        unset(
+            $data['temporary_password'],
+            $data['profile_photo'],
+            $data['uploaded_profile_photo_path'],
+            $data['uploaded_profile_photo_name'],
+            $data['uploaded_profile_photo_signature']
+        );
         $oldProfilePhotoPath = $member->profile_photo_path;
         $member->fill($data);
 
@@ -1037,21 +1129,49 @@ class AdminController extends Controller
             $member->must_change_password = true;
         }
 
-        $member->save();
-
-        if ($profilePhoto) {
-            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
+        if ($profilePhoto || $uploadedProfilePhoto) {
+            $newProfilePhotoPath = $uploadedProfilePhoto['file_path']
+                ?? $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
 
             $member->profile_photo_path = $newProfilePhotoPath;
-            $member->save();
-
-            if ($oldProfilePhotoPath) {
-                $this->blobStorage->deletePublic($oldProfilePhotoPath);
-            }
         }
+
+        $member->save();
+
+        if (($profilePhoto || $uploadedProfilePhoto) && $oldProfilePhotoPath) {
+            $this->blobStorage->deletePublic($oldProfilePhotoPath);
+        }
+    }
+
+    private function validatedUploadedProfilePhoto(array $data, string $directory): ?array
+    {
+        $path = $data['uploaded_profile_photo_path'] ?? null;
+        $name = $data['uploaded_profile_photo_name'] ?? null;
+        $signature = $data['uploaded_profile_photo_signature'] ?? null;
+
+        if (in_array($path, [null, ''], true)
+            && in_array($name, [null, ''], true)
+            && in_array($signature, [null, ''], true)) {
+            return null;
+        }
+
+        $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
+        if (! is_string($path)
+            || ! preg_match('#^profile-photos/'.preg_quote($directory, '#').'/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)$#D', $path)
+            || ! is_string($name)
+            || $safeName !== $name
+            || ! is_string($signature)
+            || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
+            || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
+            throw ValidationException::withMessages([
+                'profile_photo' => 'La photo envoyée n’a pas pu être vérifiée. Veuillez la sélectionner à nouveau.',
+            ]);
+        }
+
+        return ['file_path' => $path];
     }
 
     public function deleteMember(Member $member)

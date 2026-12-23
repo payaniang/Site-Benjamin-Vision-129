@@ -10,12 +10,12 @@
         <div class="publication-media">
             @php($mediaExtension = strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)))
             @if(in_array($mediaExtension, ['mp4', 'mov', 'webm']))
-                <video class="publication-video" controls playsinline preload="metadata">
+                <video class="publication-video" controls playsinline preload="none">
                     <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}">
                     Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                 </video>
             @else
-                <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}">
+                <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
             @endif
         </div>
     @endif
@@ -24,7 +24,7 @@
             @foreach($post->media as $image)
                 <div class="publication-gallery-item">
                     <div class="publication-media">
-                        <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}">
+                        <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
                     </div>
                     @if($showDownload ?? false)
                         <div class="publication-actions">

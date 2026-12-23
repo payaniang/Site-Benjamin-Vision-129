@@ -3,18 +3,18 @@
 @if($event->media_path && $event->media_type === 'image')
     @if($event->media_url && !$thumbnailOnly)
         <a class="event-media-image-link" href="{{ $event->media_url }}" target="_blank" rel="noopener noreferrer">
-            <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}" alt="{{ $event->title }}">
+            <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}" alt="{{ $event->title }}" loading="lazy" decoding="async">
         </a>
     @else
-        <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}" alt="{{ $event->title }}">
+        <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}" alt="{{ $event->title }}" loading="lazy" decoding="async">
     @endif
 @elseif($event->media_path && $event->media_type === 'video')
     @if($thumbnailOnly)
-        <video class="event-media-video" muted aria-hidden="true" playsinline preload="metadata">
+        <video class="event-media-video" muted aria-hidden="true" playsinline preload="none">
             <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}">
         </video>
     @else
-        <video class="event-media-video" controls playsinline preload="metadata">
+        <video class="event-media-video" controls playsinline preload="none">
             <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}">
             Votre navigateur ne prend pas en charge la lecture de cette vidéo.
         </video>
@@ -36,10 +36,10 @@
 @elseif($event->poster_path)
     @if($event->media_url && !$thumbnailOnly)
         <a class="event-media-image-link" href="{{ $event->media_url }}" target="_blank" rel="noopener noreferrer">
-            <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->poster_path) }}" alt="{{ $event->title }}">
+            <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->poster_path) }}" alt="{{ $event->title }}" loading="lazy" decoding="async">
         </a>
     @else
-        <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->poster_path) }}" alt="{{ $event->title }}">
+        <img class="event-media-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->poster_path) }}" alt="{{ $event->title }}" loading="lazy" decoding="async">
     @endif
 @else
     <div class="date-tile">

@@ -9,10 +9,21 @@ use App\Support\VercelBlobStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class MemberAuthController extends Controller
 {
+    private const MAX_PROFILE_PHOTO_SIZE = 5120 * 1024;
+
+    private const PROFILE_PHOTO_CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+    ];
+
     public function __construct(private readonly VercelBlobStorage $blobStorage)
     {
     }
@@ -143,6 +154,45 @@ class MemberAuthController extends Controller
         ]);
     }
 
+    public function createProfilePhotoUploadToken(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'size' => 'required|integer|min:1|max:'.self::MAX_PROFILE_PHOTO_SIZE,
+        ]);
+        $name = basename(str_replace('\\', '/', $data['name']));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $contentType = self::PROFILE_PHOTO_CONTENT_TYPES[$extension] ?? null;
+
+        if (! $contentType) {
+            throw ValidationException::withMessages([
+                'name' => 'Seules les images JPG, PNG ou WebP sont autorisées.',
+            ]);
+        }
+
+        $pathname = 'profile-photos/members/'.Str::uuid().'.'.$extension;
+        $upload = $this->blobStorage->createClientUploadToken(
+            $pathname,
+            [$contentType],
+            self::MAX_PROFILE_PHOTO_SIZE
+        );
+
+        if (! $upload) {
+            return response()->json([
+                'message' => 'Le stockage direct des photos n’est pas configuré.',
+            ], 503);
+        }
+
+        $safeName = Str::limit($name, 255, '');
+
+        return response()->json([
+            ...$upload,
+            'content_type' => $contentType,
+            'name' => $safeName,
+            'signature' => $this->profilePhotoUploadSignature($pathname, $safeName),
+        ]);
+    }
+
     public function updateProfile(Request $request)
     {
         $member = $request->attributes->get('member');
@@ -156,6 +206,9 @@ class MemberAuthController extends Controller
             'phone' => 'required|regex:/^\d{9}$/',
             'city' => 'required|string|max:255',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'uploaded_profile_photo_path' => 'nullable|string|max:255',
+            'uploaded_profile_photo_name' => 'nullable|string|max:255',
+            'uploaded_profile_photo_signature' => 'nullable|string|size:64',
         ], [
             'phone.regex' => 'Saisissez les 9 chiffres de votre numéro sénégalais après l’indicatif +221.',
         ]);
@@ -174,12 +227,25 @@ class MemberAuthController extends Controller
         }
 
         $profilePhoto = $data['profile_photo'] ?? null;
-        unset($data['profile_photo']);
+        $uploadedProfilePhoto = $this->validatedUploadedProfilePhoto($data);
+        if ($profilePhoto && $uploadedProfilePhoto) {
+            throw ValidationException::withMessages([
+                'profile_photo' => 'Veuillez sélectionner la photo à envoyer à nouveau.',
+            ]);
+        }
+
+        unset(
+            $data['profile_photo'],
+            $data['uploaded_profile_photo_path'],
+            $data['uploaded_profile_photo_name'],
+            $data['uploaded_profile_photo_signature']
+        );
         $oldProfilePhotoPath = $member->profile_photo_path;
         $member->fill($data);
 
-        if ($profilePhoto) {
-            $newProfilePhotoPath = $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
+        if ($profilePhoto || $uploadedProfilePhoto) {
+            $newProfilePhotoPath = $uploadedProfilePhoto['file_path']
+                ?? $this->blobStorage->storePublic($profilePhoto, 'profile-photos/members');
             if (! $newProfilePhotoPath) {
                 throw new RuntimeException('La photo de profil n’a pas pu être enregistrée.');
             }
@@ -189,11 +255,42 @@ class MemberAuthController extends Controller
 
         $member->save();
 
-        if ($profilePhoto && $oldProfilePhotoPath) {
+        if (($profilePhoto || $uploadedProfilePhoto) && $oldProfilePhotoPath) {
             $this->blobStorage->deletePublic($oldProfilePhotoPath);
         }
 
         return redirect()->route('member.profile.edit')->with('success', 'Votre profil a été mis à jour.');
+    }
+
+    private function validatedUploadedProfilePhoto(array $data): ?array
+    {
+        $path = $data['uploaded_profile_photo_path'] ?? null;
+        $name = $data['uploaded_profile_photo_name'] ?? null;
+        $signature = $data['uploaded_profile_photo_signature'] ?? null;
+
+        if ($path === null && $name === null && $signature === null) {
+            return null;
+        }
+
+        $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
+        if (! is_string($path)
+            || ! preg_match('#^profile-photos/members/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)$#D', $path)
+            || ! is_string($name)
+            || $safeName !== $name
+            || ! is_string($signature)
+            || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
+            || ! hash_equals($this->profilePhotoUploadSignature($path, $name), $signature)) {
+            throw ValidationException::withMessages([
+                'profile_photo' => 'La photo envoyée n’a pas pu être vérifiée. Veuillez la sélectionner à nouveau.',
+            ]);
+        }
+
+        return ['file_path' => $path];
+    }
+
+    private function profilePhotoUploadSignature(string $pathname, string $name): string
+    {
+        return hash_hmac('sha256', $pathname."\n".$name, (string) config('app.key'));
     }
 
     public function editPassword()

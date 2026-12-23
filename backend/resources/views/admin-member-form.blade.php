@@ -13,8 +13,12 @@
 
     <section class="section event-form-section">
         <form class="event-editor" method="post" enctype="multipart/form-data"
-            action="{{ $member->exists ? route('admin.member.update', $member) : route('admin.member.save') }}">
+            action="{{ $member->exists ? route('admin.member.update', $member) : route('admin.member.save') }}"
+            data-profile-photo-upload data-profile-photo-upload-token-url="{{ route('admin.member.photo-upload-token') }}">
             @csrf
+            <input type="hidden" name="uploaded_profile_photo_path" value="{{ old('uploaded_profile_photo_path') }}">
+            <input type="hidden" name="uploaded_profile_photo_name" value="{{ old('uploaded_profile_photo_name') }}">
+            <input type="hidden" name="uploaded_profile_photo_signature" value="{{ old('uploaded_profile_photo_signature') }}">
             @if($member->exists)
                 @method('patch')
             @endif
@@ -24,8 +28,9 @@
             <div class="profile-photo-field">
                 @include('partials.profile-avatar', ['profileName' => trim($member->first_name.' '.$member->last_name), 'photoPath' => $member->profile_photo_path, 'sizeClass' => 'profile-avatar-preview'])
                 <label>Photo de profil <span class="optional">(facultatif)</span>
-                    <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp">
+                    <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" data-profile-photo>
                     <small>JPG, PNG ou WebP · 5 Mo maximum.</small>
+                    <small data-profile-photo-upload-status role="status" aria-live="polite"></small>
                 </label>
             </div>
             <div class="form-row">

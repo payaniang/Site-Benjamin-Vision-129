@@ -280,6 +280,84 @@ const uploadToVercelBlob = (upload, file, onProgress) => new Promise((resolve, r
     request.send(file);
 });
 
+document.querySelectorAll('[data-profile-photo-upload]').forEach((form) => {
+    const fileInput = form.querySelector('[data-profile-photo]');
+    const status = form.querySelector('[data-profile-photo-upload-status]');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const pathnameInput = form.querySelector('[name="uploaded_profile_photo_path"]');
+    const nameInput = form.querySelector('[name="uploaded_profile_photo_name"]');
+    const signatureInput = form.querySelector('[name="uploaded_profile_photo_signature"]');
+
+    fileInput.addEventListener('change', () => {
+        pathnameInput.value = '';
+        nameInput.value = '';
+        signatureInput.value = '';
+        status.textContent = '';
+    });
+
+    form.addEventListener('submit', async (event) => {
+        const file = fileInput.files[0];
+        if (!file) {
+            return;
+        }
+
+        event.preventDefault();
+        if (file.size > 5 * 1024 * 1024) {
+            status.textContent = 'La photo ne doit pas dépasser 5 Mo.';
+            return;
+        }
+
+        submitButton.disabled = true;
+        fileInput.disabled = true;
+        status.textContent = 'Préparation de la photo…';
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            const tokenResponse = await fetch(form.dataset.profilePhotoUploadTokenUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ name: file.name, size: file.size }),
+            });
+            const upload = await tokenResponse.json();
+
+            if (tokenResponse.status === 503) {
+                fileInput.disabled = false;
+                status.textContent = 'Envoi de la photo via le formulaire…';
+                HTMLFormElement.prototype.submit.call(form);
+                return;
+            }
+
+            if (!tokenResponse.ok) {
+                const validationMessage = Object.values(upload.errors || {}).flat()[0];
+                throw new Error(validationMessage || upload.message || 'Impossible de préparer la photo.');
+            }
+
+            status.textContent = 'Envoi de la photo… 0 %';
+            await uploadToVercelBlob(upload, file, (percent) => {
+                status.textContent = `Envoi de la photo… ${percent} %`;
+            });
+
+            pathnameInput.value = upload.pathname;
+            nameInput.value = upload.name;
+            signatureInput.value = upload.signature;
+            fileInput.value = '';
+            fileInput.disabled = false;
+            status.textContent = 'Photo envoyée. Enregistrement du profil…';
+            HTMLFormElement.prototype.submit.call(form);
+        } catch (error) {
+            console.error(error);
+            status.textContent = error.message || 'L’envoi de la photo a échoué. Réessayez.';
+            submitButton.disabled = false;
+            fileInput.disabled = false;
+        }
+    });
+});
+
 document.querySelectorAll('[data-publication-upload]').forEach((form) => {
     const mediaInput = form.querySelector('[data-publication-media]');
     const imageInput = form.querySelector('[data-publication-images]');

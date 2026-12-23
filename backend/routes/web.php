@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\MemberAuthController;
+use App\Http\Controllers\PublicController;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureMemberSession;
-use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
@@ -36,6 +36,9 @@ Route::post('/espace-membre/inscription/verification', [MemberAuthController::cl
 Route::middleware(EnsureMemberSession::class)->prefix('espace-membre')->name('member.')->group(function () {
     Route::get('/', fn () => redirect()->route('member.profile.edit'))->name('dashboard');
     Route::get('/profil', [MemberAuthController::class, 'editProfile'])->name('profile.edit');
+    Route::post('/profil/photo-upload-token', [MemberAuthController::class, 'createProfilePhotoUploadToken'])
+        ->middleware('throttle:30,1')
+        ->name('profile.photo-upload-token');
     Route::put('/profil', [MemberAuthController::class, 'updateProfile'])->name('profile.update');
     Route::get('/mot-de-passe', [MemberAuthController::class, 'editPassword'])->name('password.edit');
     Route::put('/mot-de-passe', [MemberAuthController::class, 'updatePassword'])->name('password.update');
@@ -51,6 +54,9 @@ Route::post('/admin/deconnexion', [AdminController::class, 'logout'])->name('adm
 Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/profil', [AdminController::class, 'editProfile'])->name('profile.edit');
+    Route::post('/profil/photo-upload-token', [AdminController::class, 'createAdministratorProfilePhotoUploadToken'])
+        ->middleware('throttle:30,1')
+        ->name('profile.photo-upload-token');
     Route::put('/profil', [AdminController::class, 'updateProfile'])->name('profile.update');
     Route::get('/administrateurs', [AdminController::class, 'administratorsIndex'])->name('users.index');
     Route::get('/administrateurs/creer', [AdminController::class, 'createAdministrator'])->name('users.create');
@@ -67,6 +73,9 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::post('/publications', [AdminController::class, 'publish'])->name('publish');
     Route::get('/membres', [AdminController::class, 'membersIndex'])->name('members.index');
     Route::get('/membres/creer', [AdminController::class, 'createMember'])->name('member.create');
+    Route::post('/membres/photo-upload-token', [AdminController::class, 'createMemberProfilePhotoUploadToken'])
+        ->middleware('throttle:30,1')
+        ->name('member.photo-upload-token');
     Route::get('/membres/{member}/modifier', [AdminController::class, 'editMember'])->name('member.edit');
     Route::get('/demandes', [AdminController::class, 'applicationsIndex'])->name('applications.index');
     Route::get('/commissions', [AdminController::class, 'commissionsIndex'])->name('commissions.index');
