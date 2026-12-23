@@ -365,10 +365,8 @@ class ExampleTest extends TestCase
         $response->assertOk()
             ->assertDontSee('Brouillon invisible');
 
-        foreach (range(6, 8) as $number) {
-            $response->assertSee('Publication '.$number);
-        }
-        foreach (range(1, 5) as $number) {
+        $response->assertSee('Publication 8');
+        foreach (range(1, 7) as $number) {
             $response->assertDontSee('Publication '.$number);
         }
 
@@ -376,17 +374,20 @@ class ExampleTest extends TestCase
             'RASSEMBLER LA COMMUNAUTÉ',
             'Actualité et infos',
             'Publication 8',
-            'Publication 7',
-            'Publication 6',
             'Les événements',
             'Nos Valeurs',
         ])
             ->assertSee(route('publications'), false);
+        $response->assertSee('class="publication-view-all"', false)
+            ->assertSee('Voir toutes les publications');
 
         $publicationsResponse = $this->get(route('publications'));
         $publicationsResponse
             ->assertOk()
             ->assertSee('Toutes les actualités')
+            ->assertSee('Retour à la page précédente')
+            ->assertSee('data-history-back', false)
+            ->assertSee('href="'.route('home').'"', false)
             ->assertDontSee('Brouillon invisible');
         foreach (range(1, 8) as $number) {
             $publicationsResponse->assertSee('Publication '.$number);
@@ -488,6 +489,7 @@ class ExampleTest extends TestCase
 
         $this->get('/')
             ->assertOk()
+            ->assertSee('class="publication-view-all"', false)
             ->assertSeeInOrder([
                 '<div class="publication-heading">',
                 '<h2>Affiche de la journée</h2>',

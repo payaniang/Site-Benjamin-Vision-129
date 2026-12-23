@@ -89,22 +89,23 @@
         <section class="section publication-section" aria-labelledby="publication-section-title">
             <header class="publication-section-heading">
                 <h2 class="feed-title" id="publication-section-title">Actualité et infos</h2>
-                @if($hasMorePosts)
-                    <a class="publication-more-link" href="{{ route('publications') }}" aria-label="Voir toutes les actualités et publications">
-                        <span>Voir toutes les actualités</span>
-                        <span class="publication-more-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M5 12h14M13 6l6 6-6 6"/>
-                            </svg>
-                        </span>
-                    </a>
-                @endif
             </header>
-            <div class="publication-stream">
+            <div class="publication-stream publication-stream-preview">
                 @foreach($posts as $post)
                     @include('partials.publication-card', ['post' => $post])
                 @endforeach
             </div>
+            <a class="publication-view-all" href="{{ route('publications') }}" aria-label="Voir toutes les actualités et publications">
+                <span class="publication-view-all-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 19V5m-7 7 7-7 7 7"/>
+                    </svg>
+                </span>
+                <span class="publication-view-all-copy">
+                    <strong>Voir toutes les publications</strong>
+                    <small>Retrouvez toutes les actualités de l’association</small>
+                </span>
+            </a>
         </section>
     @endif
 

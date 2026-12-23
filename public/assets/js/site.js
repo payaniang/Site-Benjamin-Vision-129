@@ -32,6 +32,17 @@ document.querySelectorAll('.countdown').forEach((element) => {
     window.setInterval(updateCountdown, 60000);
 });
 
+document.querySelectorAll('[data-history-back]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+        if (document.referrer
+            && new URL(document.referrer).origin === window.location.origin
+            && window.history.length > 1) {
+            event.preventDefault();
+            window.history.back();
+        }
+    });
+});
+
 const memberSearchInput = document.querySelector('[data-member-search-input]');
 
 if (memberSearchInput) {

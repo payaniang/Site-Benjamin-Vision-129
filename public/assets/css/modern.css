@@ -3675,56 +3675,87 @@ footer img {
 }
 
 .publication-section-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    display: flex;
     align-items: center;
+    justify-content: center;
     max-width: 1240px;
     margin: 0 auto 34px;
 }
 
 .publication-section-heading .feed-title {
-    grid-column: 2;
     margin: 0;
     padding: 0;
 }
 
-.publication-more-link {
-    display: inline-flex;
-    grid-column: 3;
+.publication-view-all {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    width: 100%;
+    max-width: 1040px;
+    min-height: 210px;
+    flex-direction: column;
     align-items: center;
-    justify-self: end;
-    gap: 12px;
-    color: var(--green);
-    font-size: 13px;
-    font-weight: 800;
+    justify-content: center;
+    gap: 14px;
+    overflow: hidden;
+    margin: 30px auto 0;
+    padding: 28px;
+    border: 1px solid rgb(13 117 75 / 15%);
+    border-radius: 24px;
+    background: linear-gradient(128deg, #e5f3e5 0%, #f8fbf7 52%, #d8eddb 100%);
+    color: #0d754b;
+    text-align: center;
     text-decoration: none;
+    box-shadow: 0 16px 36px rgb(16 37 31 / 8%);
+    transition: transform .2s ease, box-shadow .2s ease;
 }
 
-.publication-more-link:hover {
-    color: #0e6b45;
+.publication-view-all::before {
+    position: absolute;
+    z-index: -1;
+    top: -90px;
+    right: -70px;
+    width: 250px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(112 201 135 / 22%), transparent 70%);
+    content: "";
 }
 
-.publication-more-icon {
-    width: 52px;
-    height: 52px;
+.publication-view-all:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 42px rgb(16 37 31 / 13%);
+}
+
+.publication-view-all-icon {
     display: grid;
-    flex: none;
+    width: 72px;
+    height: 72px;
     place-items: center;
     border-radius: 50%;
     background: linear-gradient(135deg, #0d754b, #70c987);
     color: #fff;
-    box-shadow: 0 8px 18px rgb(22 120 70 / 24%);
-    transition: transform .2s ease, box-shadow .2s ease;
+    box-shadow: 0 10px 24px rgb(22 120 70 / 28%);
 }
 
-.publication-more-icon svg {
-    width: 22px;
-    height: 22px;
+.publication-view-all-icon svg {
+    width: 34px;
+    height: 34px;
 }
 
-.publication-more-link:hover .publication-more-icon {
-    transform: translateX(4px);
-    box-shadow: 0 11px 22px rgb(22 120 70 / 30%);
+.publication-view-all-copy {
+    display: grid;
+    gap: 5px;
+}
+
+.publication-view-all-copy strong {
+    font: 800 20px/1.3 Manrope, sans-serif;
+}
+
+.publication-view-all-copy small {
+    color: #536c5e;
+    font-size: 13px;
 }
 
 .publication-stream {
@@ -3806,6 +3837,33 @@ footer img {
 
 .publication-page-hero > div {
     max-width: 760px;
+}
+
+.publication-back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 auto 22px;
+    padding: 10px 15px;
+    border: 1px solid rgb(13 117 75 / 18%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 75%);
+    color: #0d754b;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.publication-back-link:hover {
+    transform: translateX(-3px);
+    background: #fff;
+}
+
+.publication-back-link svg {
+    width: 18px;
+    height: 18px;
 }
 
 .publication-page-section {
@@ -3894,21 +3952,6 @@ footer img {
 }
 
 @media (max-width: 800px) {
-    .publication-section-heading {
-        grid-template-columns: 1fr;
-        gap: 18px;
-        text-align: center;
-    }
-
-    .publication-section-heading .feed-title,
-    .publication-more-link {
-        grid-column: 1;
-    }
-
-    .publication-more-link {
-        justify-self: center;
-    }
-
     .publication-stream {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3924,6 +3967,26 @@ footer img {
         grid-template-columns: 1fr;
         gap: 18px;
     }
+
+    .publication-view-all {
+        min-height: 180px;
+        margin-top: 22px;
+        padding: 22px 16px;
+    }
+
+    .publication-view-all-icon {
+        width: 62px;
+        height: 62px;
+    }
+
+    .publication-view-all-copy strong {
+        font-size: 18px;
+    }
+}
+
+.publication-stream-preview {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1040px;
 }
 
 html.splash-open,

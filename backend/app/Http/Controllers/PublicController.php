@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Hash;
 
 class PublicController extends Controller
 {
-    private const HOME_PUBLICATION_LIMIT = 3;
+    private const HOME_PUBLICATION_LIMIT = 1;
 
     public function home()
     {
@@ -38,12 +38,11 @@ class PublicController extends Controller
         $posts = $this->publishedPostsQuery()
             ->latest('created_at')
             ->latest('id')
-            ->take(self::HOME_PUBLICATION_LIMIT + 1)
+            ->take(self::HOME_PUBLICATION_LIMIT)
             ->get();
 
         return view('home', [
-            'posts' => $posts->take(self::HOME_PUBLICATION_LIMIT),
-            'hasMorePosts' => $posts->count() > self::HOME_PUBLICATION_LIMIT,
+            'posts' => $posts,
             'homeEvents' => $upcomingEvents->concat($recentPastEvents),
         ]);
     }
