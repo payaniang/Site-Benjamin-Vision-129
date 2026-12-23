@@ -30,6 +30,13 @@
                         @endif
                     </div>
                 @endif
+                @if($post->media->isNotEmpty())
+                    <div class="admin-post-media">
+                        @foreach($post->media as $image)
+                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}">
+                        @endforeach
+                    </div>
+                @endif
                 @if($post->body)
                     <p class="admin-post-card-body">{{ $post->body }}</p>
                 @endif

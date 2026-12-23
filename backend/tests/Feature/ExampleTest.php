@@ -10,6 +10,7 @@ use App\Models\EventPhaseMedia;
 use App\Models\Member;
 use App\Models\MembershipApplication;
 use App\Models\Post;
+use App\Models\PostMedia;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -547,6 +548,103 @@ class ExampleTest extends TestCase
 
         $this->get(route('publications.download', $draft))->assertNotFound();
         $this->get(route('publications.download', $video))->assertNotFound();
+    }
+
+    public function test_admin_can_publish_and_download_multiple_images_in_one_publication(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        Http::fake([
+            'https://publicstore.public.blob.vercel-storage.com/*' => Http::response(
+                'image contents',
+                200,
+                ['Content-Type' => 'image/png']
+            ),
+        ]);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->get(route('admin.post.create'))
+            ->assertOk()
+            ->assertSee('name="images[]"', false)
+            ->assertSee('multiple', false)
+            ->assertSee(route('admin.post.media-upload-token'), false);
+
+        $uploads = [];
+        foreach (['premiere.png', 'deuxieme.png'] as $name) {
+            $upload = $this->postJson(route('admin.post.media-upload-token'), [
+                'name' => $name,
+                'size' => 1024,
+            ])->assertOk()->json();
+            $this->assertMatchesRegularExpression('#^publications/[0-9a-f-]+\.png$#', $upload['pathname']);
+            $uploads[] = [
+                'pathname' => $upload['pathname'],
+                'name' => $upload['name'],
+                'signature' => $upload['signature'],
+            ];
+        }
+
+        $this->post(route('admin.publish'), [
+            'title' => 'Publication avec plusieurs images',
+            'type' => 'image',
+            'uploaded_images' => json_encode($uploads, JSON_THROW_ON_ERROR),
+        ])->assertRedirect(route('home'));
+
+        $post = Post::where('title', 'Publication avec plusieurs images')->firstOrFail();
+        $this->assertCount(2, $post->media);
+        $response = $this->get(route('publications'))
+            ->assertOk()
+            ->assertSee('Publication avec plusieurs images')
+            ->assertSee(route('publications.media.download', [$post, $post->media[0]]), false)
+            ->assertSee(route('publications.media.download', [$post, $post->media[1]]), false);
+
+        foreach ($post->media as $image) {
+            $this->get(route('publications.media.download', [$post, $image]))
+                ->assertOk()
+                ->assertHeader('content-type', 'image/png');
+        }
+
+        $this->assertStringContainsString('Télécharger l’image', $response->getContent());
+        $this->post(route('admin.publish'), [
+            'title' => 'Publication avec image non vérifiée',
+            'type' => 'image',
+            'uploaded_images' => json_encode([[
+                'pathname' => $uploads[0]['pathname'],
+                'name' => $uploads[0]['name'],
+                'signature' => str_repeat('0', 64),
+            ]], JSON_THROW_ON_ERROR),
+        ])->assertSessionHasErrors('images');
+        $this->assertDatabaseMissing('posts', ['title' => 'Publication avec image non vérifiée']);
+    }
+
+    public function test_admin_can_add_multiple_images_from_the_local_upload_form_and_remove_them_with_the_post(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->post(route('admin.publish'), [
+                'title' => 'Images locales',
+                'type' => 'article',
+                'images' => [
+                    UploadedFile::fake()->image('une.png'),
+                    UploadedFile::fake()->image('deux.png'),
+                ],
+                'uploaded_images' => '[]',
+            ])
+            ->assertRedirect(route('home'));
+
+        $post = Post::where('title', 'Images locales')->firstOrFail();
+        $this->assertCount(2, $post->media);
+        foreach ($post->media as $image) {
+            $this->assertStringStartsWith('storage/publications/', $image->file_path);
+            Storage::disk('public')->assertExists(str_replace('storage/', '', $image->file_path));
+        }
+
+        $this->actingAs($admin)->delete(route('admin.post.delete', $post))
+            ->assertRedirect(route('admin.posts.index'));
+        $this->assertSame(0, PostMedia::where('post_id', $post->id)->count());
+        Storage::disk('public')->assertDirectoryEmpty('publications');
     }
 
     public function test_admin_member_list_includes_live_name_search_controls(): void

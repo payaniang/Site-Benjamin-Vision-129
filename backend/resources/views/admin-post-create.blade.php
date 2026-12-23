@@ -9,8 +9,10 @@
 
     <section class="section admin-page-content">
         <div class="admin-card post-edit-card">
-            <form method="post" action="{{ route('admin.publish') }}" enctype="multipart/form-data">
+            <form method="post" action="{{ route('admin.publish') }}" enctype="multipart/form-data"
+                data-publication-upload data-upload-token-url="{{ route('admin.post.media-upload-token') }}">
                 @csrf
+                <input type="hidden" name="uploaded_images" value="{{ old('uploaded_images', '[]') }}">
                 <label>Titre
                     <input name="title" required maxlength="180" value="{{ old('title') }}">
                 </label>
@@ -29,9 +31,14 @@
                         <input type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime">
                     </label>
                 </div>
+                <label>Ajouter plusieurs images <span class="optional">(facultatif)</span>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-publication-images>
+                    <span class="optional">Sélectionnez plusieurs images JPG, PNG ou WebP (35 Mo maximum par image).</span>
+                    <span class="optional" data-publication-upload-status aria-live="polite"></span>
+                </label>
                 <div class="event-editor-actions">
                     <a class="button button-secondary" href="{{ route('admin.posts.index') }}">Annuler</a>
-                    <button class="button" type="submit">Publier <span>↗</span></button>
+                    <button class="button" type="submit" data-publication-submit>Publier <span>↗</span></button>
                 </div>
             </form>
         </div>

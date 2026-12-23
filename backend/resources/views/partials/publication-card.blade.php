@@ -3,6 +3,9 @@
         <span class="tag">{{ strtoupper($post->type) }} · {{ $post->published_at?->format('d.m.Y') }}</span>
         <h2>{{ $post->title }}</h2>
     </div>
+    @if(!$post->media_path && $post->media->isEmpty())
+        <div class="publication-art">VISION <b>129</b><span>✦</span></div>
+    @endif
     @if($post->media_path)
         <div class="publication-media">
             @php($mediaExtension = strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)))
@@ -15,8 +18,24 @@
                 <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}">
             @endif
         </div>
-    @else
-        <div class="publication-art">VISION <b>129</b><span>✦</span></div>
+    @endif
+    @if($post->media->isNotEmpty())
+        <div class="publication-gallery">
+            @foreach($post->media as $image)
+                <div class="publication-gallery-item">
+                    <div class="publication-media">
+                        <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}">
+                    </div>
+                    @if($showDownload ?? false)
+                        <div class="publication-actions">
+                            <a class="button button-secondary small-button" href="{{ route('publications.media.download', [$post, $image]) }}">
+                                Télécharger l’image
+                            </a>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
     @endif
     @if($post->body)
         <div class="publication-body"><p>{{ $post->body }}</p></div>

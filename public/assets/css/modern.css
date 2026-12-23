@@ -3836,6 +3836,24 @@ footer img {
     padding: 0 22px 22px;
 }
 
+.publication-gallery {
+    display: grid;
+    gap: 16px;
+}
+
+.publication-gallery .publication-media {
+    aspect-ratio: auto;
+}
+
+.publication-gallery .publication-image {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    max-height: 82vh;
+    object-fit: contain;
+}
+
 .member-search {
     max-width: 620px;
     margin: 0 0 24px;

@@ -27,6 +27,15 @@ class AdminController extends Controller
 {
     private const MAX_EVENT_MEDIA_SIZE = 35840 * 1024;
 
+    private const MAX_PUBLICATION_IMAGE_SIZE = 35 * 1024 * 1024;
+
+    private const PUBLICATION_IMAGE_CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+    ];
+
     private const EVENT_MEDIA_CONTENT_TYPES = [
         'jpg' => 'image/jpeg',
         'jpeg' => 'image/jpeg',
@@ -246,7 +255,7 @@ class AdminController extends Controller
     public function postsIndex()
     {
         return view('admin-posts', [
-            'posts' => Post::with('creator')->latest('created_at')->latest('id')->get(),
+            'posts' => Post::with(['creator', 'media'])->latest('created_at')->latest('id')->get(),
         ]);
     }
 
@@ -257,7 +266,46 @@ class AdminController extends Controller
 
     public function editPost(Post $post)
     {
-        return view('admin-post-edit', ['post' => $post]);
+        return view('admin-post-edit', ['post' => $post->load('media')]);
+    }
+
+    public function createPublicationMediaUploadToken(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'size' => 'required|integer|min:1|max:'.self::MAX_PUBLICATION_IMAGE_SIZE,
+        ]);
+        $name = basename(str_replace('\\', '/', $data['name']));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $contentType = self::PUBLICATION_IMAGE_CONTENT_TYPES[$extension] ?? null;
+
+        if (! $contentType) {
+            throw ValidationException::withMessages([
+                'name' => 'Seules les images JPG, PNG et WebP peuvent être ajoutées.',
+            ]);
+        }
+
+        $pathname = 'publications/'.Str::uuid().'.'.$extension;
+        $upload = $this->blobStorage->createClientUploadToken(
+            $pathname,
+            [$contentType],
+            self::MAX_PUBLICATION_IMAGE_SIZE
+        );
+
+        if (! $upload) {
+            return response()->json([
+                'message' => 'Le stockage direct des images n’est pas configuré.',
+            ], 503);
+        }
+
+        $safeName = Str::limit($name, 255, '');
+
+        return response()->json([
+            ...$upload,
+            'content_type' => $contentType,
+            'name' => $safeName,
+            'signature' => $this->mediaUploadSignature($pathname, $safeName),
+        ]);
     }
 
     public function updatePost(Request $request, Post $post)
@@ -267,8 +315,12 @@ class AdminController extends Controller
             'body' => 'nullable|string|max:10000',
             'type' => 'required|in:article,image,video,interview',
             'media' => 'nullable|file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
+            'images' => 'nullable|array',
+            'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
+            'uploaded_images' => 'nullable|string|max:50000|json',
             'remove_media' => 'nullable|boolean',
         ]);
+        $uploadedImages = $this->validatedUploadedPublicationImages($data['uploaded_images'] ?? null);
 
         $oldMediaPath = $post->media_path;
         $media = $request->file('media');
@@ -285,6 +337,7 @@ class AdminController extends Controller
                 ? 'storage/'.$newMediaPath
                 : ($request->boolean('remove_media') ? null : $post->media_path),
         ])->save();
+        $this->appendPostImages($post, $uploadedImages, $request->file('images', []));
 
         if ($oldMediaPath && ($newMediaPath || $request->boolean('remove_media'))) {
             $this->blobStorage->deletePublic($oldMediaPath);
@@ -325,7 +378,11 @@ class AdminController extends Controller
             'body' => 'nullable|string|max:10000',
             'type' => 'required|in:article,image,video,interview',
             'media' => 'nullable|file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
+            'images' => 'nullable|array',
+            'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
+            'uploaded_images' => 'nullable|string|max:50000|json',
         ]);
+        $uploadedImages = $this->validatedUploadedPublicationImages($data['uploaded_images'] ?? null);
 
         $media = $request->file('media');
         $path = $media ? $this->blobStorage->storePublic($media, 'publications') : null;
@@ -333,7 +390,7 @@ class AdminController extends Controller
             throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
         }
 
-        Post::create([
+        $post = Post::create([
             'title' => $data['title'],
             'body' => $data['body'] ?? null,
             'type' => $data['type'],
@@ -341,6 +398,7 @@ class AdminController extends Controller
             'published_at' => now(),
             'created_by' => Auth::id(),
         ]);
+        $this->appendPostImages($post, $uploadedImages, $request->file('images', []));
 
         return redirect()->route('home')->with([
             'admin_success' => 'Publication mise en ligne.',
@@ -352,6 +410,10 @@ class AdminController extends Controller
     {
         if ($post->media_path) {
             $this->blobStorage->deletePublic($post->media_path);
+        }
+
+        foreach ($post->media as $media) {
+            $this->blobStorage->deletePublic($media->file_path);
         }
 
         $post->delete();
@@ -397,7 +459,7 @@ class AdminController extends Controller
             ...$upload,
             'content_type' => $contentType,
             'name' => Str::limit($name, 255, ''),
-            'signature' => $this->eventMediaSignature($pathname, Str::limit($name, 255, '')),
+            'signature' => $this->mediaUploadSignature($pathname, Str::limit($name, 255, '')),
         ]);
     }
 
@@ -495,7 +557,7 @@ class AdminController extends Controller
             $path = (string) $request->input('uploaded_media_path');
             $name = (string) $request->input('uploaded_media_name');
             $signature = (string) $request->input('uploaded_media_signature');
-            $expectedSignature = $this->eventMediaSignature($path, $name);
+            $expectedSignature = $this->mediaUploadSignature($path, $name);
 
             if (! hash_equals($expectedSignature, $signature)) {
                 throw ValidationException::withMessages([
@@ -523,7 +585,71 @@ class AdminController extends Controller
         }
     }
 
-    private function eventMediaSignature(string $pathname, string $name): string
+    private function validatedUploadedPublicationImages(?string $serialized): array
+    {
+        if (! $serialized) {
+            return [];
+        }
+
+        $uploads = json_decode($serialized, true, 512, JSON_THROW_ON_ERROR);
+        if (! is_array($uploads) || ! array_is_list($uploads)) {
+            throw ValidationException::withMessages([
+                'images' => 'Les images envoyées n’ont pas pu être vérifiées.',
+            ]);
+        }
+
+        $validated = [];
+        foreach ($uploads as $upload) {
+            $path = is_array($upload) ? ($upload['pathname'] ?? null) : null;
+            $name = is_array($upload) ? ($upload['name'] ?? null) : null;
+            $signature = is_array($upload) ? ($upload['signature'] ?? null) : null;
+            $extension = is_string($path) ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+            $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
+
+            if (! is_string($path)
+                || ! preg_match('#^publications/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)$#D', $path)
+                || ! is_string($name)
+                || $safeName !== $name
+                || ! is_string($signature)
+                || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
+                || ! isset(self::PUBLICATION_IMAGE_CONTENT_TYPES[$extension])
+                || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
+                throw ValidationException::withMessages([
+                    'images' => 'Une image envoyée n’a pas pu être vérifiée. Veuillez la sélectionner à nouveau.',
+                ]);
+            }
+
+            $validated[] = [
+                'file_path' => $path,
+                'original_name' => $name,
+            ];
+        }
+
+        return $validated;
+    }
+
+    private function appendPostImages(Post $post, array $uploadedImages, array $files): void
+    {
+        $media = $uploadedImages;
+
+        foreach ($files as $file) {
+            $path = $this->blobStorage->storePublic($file, 'publications');
+            if (! $path) {
+                throw new RuntimeException('Une image de la publication n’a pas pu être enregistrée.');
+            }
+
+            $media[] = [
+                'file_path' => 'storage/'.$path,
+                'original_name' => Str::limit($file->getClientOriginalName(), 255, ''),
+            ];
+        }
+
+        if ($media) {
+            $post->media()->createMany($media);
+        }
+    }
+
+    private function mediaUploadSignature(string $pathname, string $name): string
     {
         return hash_hmac('sha256', $pathname."\n".$name, (string) config('app.key'));
     }

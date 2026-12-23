@@ -12,6 +12,8 @@ Route::get('/splash', [PublicController::class, 'home'])->name('splash');
 Route::get('/actualites', [PublicController::class, 'publications'])->name('publications');
 Route::get('/actualites/{post}/telecharger', [PublicController::class, 'downloadPublicationImage'])
     ->name('publications.download');
+Route::get('/actualites/{post}/images/{media}/telecharger', [PublicController::class, 'downloadPublicationMedia'])
+    ->name('publications.media.download');
 Route::get('/evenements', [PublicController::class, 'events'])->name('events');
 Route::get('/evenements/{event}/medias/telecharger', [PublicController::class, 'downloadEventMedia'])
     ->name('events.media.download');
@@ -54,6 +56,9 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::get('/administrateurs/creer', [AdminController::class, 'createAdministrator'])->name('users.create');
     Route::post('/administrateurs', [AdminController::class, 'storeAdministrator'])->name('users.store');
     Route::get('/evenements', [AdminController::class, 'eventsIndex'])->name('events.index');
+    Route::post('/publications/media-upload-token', [AdminController::class, 'createPublicationMediaUploadToken'])
+        ->middleware('throttle:120,1')
+        ->name('post.media-upload-token');
     Route::delete('/publications/{post}', [AdminController::class, 'deletePost'])->name('post.delete');
     Route::get('/publications', [AdminController::class, 'postsIndex'])->name('posts.index');
     Route::get('/publications/creer', [AdminController::class, 'createPost'])->name('post.create');

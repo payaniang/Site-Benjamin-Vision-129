@@ -7,6 +7,7 @@ use App\Models\EventPhaseMedia;
 use App\Models\Member;
 use App\Models\MembershipApplication;
 use App\Models\Post;
+use App\Models\PostMedia;
 use App\Support\PhoneNumber;
 use App\Support\VercelBlobStorage;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,14 @@ class PublicController extends Controller
         abort_unless(in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'], true), 404);
 
         return $blobStorage->publicFileResponse($mediaPath, $post->title.'.'.$extension);
+    }
+
+    public function downloadPublicationMedia(Post $post, PostMedia $media, VercelBlobStorage $blobStorage)
+    {
+        abort_unless($this->publishedPostsQuery()->whereKey($post->getKey())->exists(), 404);
+        abort_unless($post->media()->whereKey($media->getKey())->exists(), 404);
+
+        return $blobStorage->publicFileResponse($media->file_path, $media->original_name);
     }
 
     public function events()
@@ -154,6 +163,7 @@ class PublicController extends Controller
     private function publishedPostsQuery(): Builder
     {
         return Post::query()
+            ->with('media')
             ->whereNotNull('published_at')
             ->where('title', '!=', 'Bienvenue sur le site de Benjamin Vision 129');
     }
