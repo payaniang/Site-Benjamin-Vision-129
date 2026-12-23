@@ -10,7 +10,8 @@
     <section class="section admin-page-content">
         <div class="admin-card post-edit-card">
             <form method="post" action="{{ route('admin.post.update', $post) }}" enctype="multipart/form-data"
-                data-publication-upload data-upload-token-url="{{ route('admin.post.media-upload-token') }}">
+                data-publication-upload data-upload-token-url="{{ route('admin.post.media-upload-token') }}"
+                data-allow-form-upload-fallback="{{ app()->environment('local') ? 'true' : 'false' }}">
                 @csrf
                 @method('put')
                 <input type="hidden" name="uploaded_images" value="{{ old('uploaded_images', '[]') }}">

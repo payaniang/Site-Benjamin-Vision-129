@@ -37,7 +37,8 @@ class VercelBlobStorage
             return null;
         }
 
-        if (! preg_match('#^(?:events|publications|profile-photos/(?:members|administrators))/[A-Za-z0-9-]+\.[A-Za-z0-9]+$#D', $pathname)
+        if ((! preg_match('#^(?:events|publications|profile-photos/(?:members|administrators))/[A-Za-z0-9-]+\.[A-Za-z0-9]+$#D', $pathname)
+                && ! preg_match('#^event-phases/[0-9]+/[A-Za-z0-9-]+\.[A-Za-z0-9]+$#D', $pathname))
             || $allowedContentTypes === []
             || $maximumSizeInBytes < 1) {
             throw new RuntimeException('Invalid Vercel Blob client upload constraints.');

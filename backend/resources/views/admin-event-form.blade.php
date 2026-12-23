@@ -15,10 +15,9 @@
         <form class="event-editor" method="post"
             action="{{ $event->exists ? route('admin.event.update', $event) : route('admin.event.store') }}"
             enctype="multipart/form-data"
-            @if(config('services.vercel_blob.public_token'))
-                data-event-media-upload
-                data-event-media-upload-token-url="{{ route('admin.event.media-upload-token') }}"
-            @endif>
+            data-event-media-upload
+            data-event-media-upload-token-url="{{ route('admin.event.media-upload-token') }}"
+            data-allow-form-upload-fallback="{{ app()->environment('local') ? 'true' : 'false' }}">
             @csrf
             @if($event->exists)
                 @method('put')

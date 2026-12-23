@@ -1279,6 +1279,8 @@ class ExampleTest extends TestCase
             ->assertDontSee('name="document"', false)
             ->assertDontSee('Document interne')
             ->assertSee('multiple', false)
+            ->assertSee('data-event-phase-media-upload', false)
+            ->assertSee(route('admin.phase.media-upload-token', $event), false)
             ->assertSee('Préparation de l’événement')
             ->assertSee('Déroulement de l’événement')
             ->assertSee('Bilan et activités après l’événement')
@@ -1383,6 +1385,76 @@ class ExampleTest extends TestCase
             'event' => $otherEvent,
             'media' => $phaseImage,
         ]))->assertNotFound();
+    }
+
+    public function test_event_phase_videos_upload_directly_to_blob_and_require_a_valid_signature(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $event = Event::create([
+            'title' => 'Événement avec vidéo de suivi',
+            'starts_at' => now()->addDays(4),
+            'location' => 'Dakar',
+        ]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => false]))
+            ->postJson(route('admin.phase.media-upload-token', $event), [
+                'name' => 'interview.mp4',
+                'size' => 40 * 1024 * 1024,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $upload = $this->postJson(route('admin.phase.media-upload-token', $event), [
+            'name' => 'interview.mp4',
+            'size' => 40 * 1024 * 1024,
+        ])->assertOk()->json();
+
+        $this->assertMatchesRegularExpression(
+            '#^event-phases/'.$event->id.'/[0-9a-f-]+\.mp4$#',
+            $upload['pathname']
+        );
+        $this->assertSame('video/mp4', $upload['content_type']);
+        preg_match('/^vercel_blob_client_publicstore_(.+)$/', $upload['client_token'], $matches);
+        $decodedToken = base64_decode($matches[1] ?? '', true);
+        $this->assertIsString($decodedToken);
+        [, $payload] = explode('.', $decodedToken, 2);
+        $constraints = json_decode(base64_decode($payload, true), true);
+        $this->assertSame($upload['pathname'], $constraints['pathname']);
+        $this->assertSame(['video/mp4'], $constraints['allowedContentTypes']);
+        $this->assertSame(50 * 1024 * 1024, $constraints['maximumSizeInBytes']);
+
+        $this->post(route('admin.phase.save', $event), [
+            'phase' => 'pendant',
+            'uploaded_media' => json_encode([[
+                'pathname' => $upload['pathname'],
+                'name' => $upload['name'],
+                'signature' => str_repeat('0', 64),
+            ]], JSON_THROW_ON_ERROR),
+        ])->assertSessionHasErrors('media');
+        $this->assertDatabaseMissing('event_phases', [
+            'event_id' => $event->id,
+            'phase' => 'pendant',
+        ]);
+
+        $this->post(route('admin.phase.save', $event), [
+            'phase' => 'avant',
+            'uploaded_media' => json_encode([[
+                'pathname' => $upload['pathname'],
+                'name' => $upload['name'],
+                'signature' => $upload['signature'],
+            ]], JSON_THROW_ON_ERROR),
+        ])->assertRedirect();
+
+        $phase = EventPhase::where('event_id', $event->id)->where('phase', 'avant')->firstOrFail();
+        $this->assertDatabaseHas('event_phase_media', [
+            'event_phase_id' => $phase->id,
+            'media_type' => 'video',
+            'file_path' => $upload['pathname'],
+            'original_name' => 'interview.mp4',
+        ]);
     }
 
     public function test_homepage_orders_upcoming_events_by_date_while_other_lists_use_recent_addition(): void

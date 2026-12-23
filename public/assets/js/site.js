@@ -457,6 +457,12 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
                 return upload;
             };
             const submitUsingFormUpload = () => {
+                if (form.dataset.allowFormUploadFallback !== 'true'
+                    || uploadedMediaPathInput.value
+                    || uploadedImages.length) {
+                    throw new Error('Le stockage direct est indisponible. Réessayez dans quelques instants.');
+                }
+
                 mediaInput.disabled = false;
                 imageInput.disabled = false;
                 status.textContent = 'Envoi des fichiers via le formulaire…';
@@ -565,6 +571,13 @@ document.querySelectorAll('[data-event-media-upload]').forEach((form) => {
             const upload = await tokenResponse.json();
 
             if (!tokenResponse.ok) {
+                if (tokenResponse.status === 503 && form.dataset.allowFormUploadFallback === 'true') {
+                    fileInput.disabled = false;
+                    status.textContent = 'Envoi du fichier via le formulaire…';
+                    HTMLFormElement.prototype.submit.call(form);
+                    return;
+                }
+
                 const validationMessage = Object.values(upload.errors || {}).flat()[0];
                 throw new Error(validationMessage || upload.message || 'Impossible de préparer le fichier.');
             }
@@ -583,6 +596,91 @@ document.querySelectorAll('[data-event-media-upload]').forEach((form) => {
         } catch (error) {
             console.error(error);
             status.textContent = error.message || 'L’envoi du fichier a échoué. Réessayez.';
+            submitButton.disabled = false;
+            fileInput.disabled = false;
+        }
+    });
+});
+
+document.querySelectorAll('[data-event-phase-media-upload]').forEach((form) => {
+    const fileInput = form.querySelector('[data-event-phase-media]');
+    const status = form.querySelector('[data-event-phase-media-upload-status]');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const uploadedMediaInput = form.querySelector('[name="uploaded_media"]');
+
+    fileInput.addEventListener('change', () => {
+        status.textContent = '';
+    });
+
+    form.addEventListener('submit', async (event) => {
+        const files = Array.from(fileInput.files);
+        if (!files.length) {
+            return;
+        }
+
+        event.preventDefault();
+        const oversizedFile = files.find((file) => file.size > 50 * 1024 * 1024);
+        if (oversizedFile) {
+            status.textContent = `${oversizedFile.name} dépasse la limite de 50 Mo.`;
+            return;
+        }
+
+        submitButton.disabled = true;
+        fileInput.disabled = true;
+        status.textContent = 'Préparation des médias du suivi…';
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            const uploadedMedia = JSON.parse(uploadedMediaInput.value || '[]');
+
+            for (let index = 0; index < files.length; index += 1) {
+                const file = files[index];
+                status.textContent = `Préparation du fichier ${index + 1}/${files.length}…`;
+                const tokenResponse = await fetch(form.dataset.eventPhaseMediaUploadTokenUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ name: file.name, size: file.size }),
+                });
+                const upload = await tokenResponse.json();
+
+                if (!tokenResponse.ok) {
+                    if (tokenResponse.status === 503
+                        && form.dataset.allowFormUploadFallback === 'true'
+                        && index === 0
+                        && uploadedMedia.length === 0) {
+                        fileInput.disabled = false;
+                        status.textContent = 'Envoi des fichiers via le formulaire…';
+                        HTMLFormElement.prototype.submit.call(form);
+                        return;
+                    }
+
+                    const validationMessage = Object.values(upload.errors || {}).flat()[0];
+                    throw new Error(validationMessage || upload.message || 'Impossible de préparer les médias du suivi.');
+                }
+
+                await uploadToVercelBlob(upload, file, (percent) => {
+                    status.textContent = `Envoi du fichier ${index + 1}/${files.length}… ${percent} %`;
+                });
+                uploadedMedia.push({
+                    pathname: upload.pathname,
+                    name: upload.name,
+                    signature: upload.signature,
+                });
+            }
+
+            uploadedMediaInput.value = JSON.stringify(uploadedMedia);
+            fileInput.value = '';
+            fileInput.disabled = false;
+            status.textContent = 'Médias envoyés. Enregistrement du suivi…';
+            HTMLFormElement.prototype.submit.call(form);
+        } catch (error) {
+            console.error(error);
+            status.textContent = error.message || 'L’envoi des médias du suivi a échoué. Réessayez.';
             submitButton.disabled = false;
             fileInput.disabled = false;
         }

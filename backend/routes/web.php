@@ -98,6 +98,9 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::put('/evenements/{event}', [AdminController::class, 'updateEvent'])->name('event.update');
     Route::delete('/evenements/{event}', [AdminController::class, 'deleteEvent'])->name('event.delete');
     Route::post('/evenements/{event}/suivi', [AdminController::class, 'savePhase'])->name('phase.save');
+    Route::post('/evenements/{event}/suivi/media-upload-token', [AdminController::class, 'createEventPhaseMediaUploadToken'])
+        ->middleware('throttle:120,1')
+        ->name('phase.media-upload-token');
     Route::post('/commissions', [AdminController::class, 'saveCommission'])->name('commission.save');
     Route::put('/commissions/{commission}', [AdminController::class, 'updateCommission'])->name('commission.update');
     Route::delete('/commissions/{commission}', [AdminController::class, 'deleteCommission'])->name('commission.delete');

@@ -49,9 +49,13 @@
                             'apres' => ['label' => 'Après', 'description' => 'Bilan et activités après l’événement'],
                         ] as $key => $phaseInfo)
                             @php($phase = $event->phases->firstWhere('phase', $key))
-                            <form class="phase-form" method="post" action="{{ route('admin.phase.save', $event) }}" enctype="multipart/form-data">
+                            <form class="phase-form" method="post" action="{{ route('admin.phase.save', $event) }}" enctype="multipart/form-data"
+                                data-event-phase-media-upload
+                                data-event-phase-media-upload-token-url="{{ route('admin.phase.media-upload-token', $event) }}"
+                                data-allow-form-upload-fallback="{{ app()->environment('local') ? 'true' : 'false' }}">
                                 @csrf
                                 <input type="hidden" name="phase" value="{{ $key }}">
+                                <input type="hidden" name="uploaded_media" value="{{ old('uploaded_media', '[]') }}">
                                 <div class="phase-form-heading">
                                     <span class="phase-step-number">{{ $loop->iteration }}</span>
                                     <div>
@@ -66,9 +70,10 @@
                                 <div class="phase-upload-fields">
                                     <label class="phase-input-label">
                                         <span>Photos, vidéos ou interviews</span>
-                                        <input type="file" name="media[]" accept="image/*,video/*,audio/*" multiple>
+                                        <input type="file" name="media[]" accept="image/*,video/*,audio/*" multiple data-event-phase-media>
                                     </label>
                                     <small class="phase-upload-help">Plusieurs fichiers · 50 Mo maximum par fichier.</small>
+                                    <small data-event-phase-media-upload-status role="status" aria-live="polite"></small>
                                 </div>
                                 <div class="phase-form-actions">
                                     <button class="button" type="submit">Enregistrer</button>

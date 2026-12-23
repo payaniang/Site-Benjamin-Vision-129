@@ -29,6 +29,8 @@ class AdminController extends Controller
 
     private const MAX_PUBLICATION_MEDIA_SIZE = 51200 * 1024;
 
+    private const MAX_EVENT_PHASE_MEDIA_SIZE = 51200 * 1024;
+
     private const MAX_PROFILE_PHOTO_SIZE = 5120 * 1024;
 
     private const PROFILE_PHOTO_CONTENT_TYPES = [
@@ -65,6 +67,23 @@ class AdminController extends Controller
         'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'xls' => 'application/vnd.ms-excel',
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ];
+
+    private const EVENT_PHASE_MEDIA_CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'mp4' => 'video/mp4',
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
+        'm4v' => 'video/x-m4v',
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'aac' => 'audio/aac',
+        'ogg' => 'audio/ogg',
     ];
 
     public function __construct(private readonly VercelBlobStorage $blobStorage)
@@ -570,6 +589,45 @@ class AdminController extends Controller
         ]);
     }
 
+    public function createEventPhaseMediaUploadToken(Request $request, Event $event)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'size' => 'required|integer|min:1|max:'.self::MAX_EVENT_PHASE_MEDIA_SIZE,
+        ]);
+        $name = basename(str_replace('\\', '/', $data['name']));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $contentType = self::EVENT_PHASE_MEDIA_CONTENT_TYPES[$extension] ?? null;
+
+        if (! $contentType) {
+            throw ValidationException::withMessages([
+                'name' => 'Ce format de fichier ne peut pas être envoyé dans le suivi.',
+            ]);
+        }
+
+        $pathname = 'event-phases/'.$event->id.'/'.Str::uuid().'.'.$extension;
+        $upload = $this->blobStorage->createClientUploadToken(
+            $pathname,
+            [$contentType],
+            self::MAX_EVENT_PHASE_MEDIA_SIZE
+        );
+
+        if (! $upload) {
+            return response()->json([
+                'message' => 'Le stockage direct des médias de suivi n’est pas configuré.',
+            ], 503);
+        }
+
+        $safeName = Str::limit($name, 255, '');
+
+        return response()->json([
+            ...$upload,
+            'content_type' => $contentType,
+            'name' => $safeName,
+            'signature' => $this->mediaUploadSignature($pathname, $safeName),
+        ]);
+    }
+
     public function storeEvent(Request $request)
     {
         $event = new Event();
@@ -766,6 +824,55 @@ class AdminController extends Controller
         ];
     }
 
+    private function validatedUploadedEventPhaseMedia(?string $serialized, Event $event): array
+    {
+        if (! $serialized) {
+            return [];
+        }
+
+        $uploads = json_decode($serialized, true, 512, JSON_THROW_ON_ERROR);
+        if (! is_array($uploads) || ! array_is_list($uploads)) {
+            throw ValidationException::withMessages([
+                'media' => 'Les fichiers de suivi envoyés n’ont pas pu être vérifiés.',
+            ]);
+        }
+
+        $validated = [];
+        foreach ($uploads as $upload) {
+            $path = is_array($upload) ? ($upload['pathname'] ?? null) : null;
+            $name = is_array($upload) ? ($upload['name'] ?? null) : null;
+            $signature = is_array($upload) ? ($upload['signature'] ?? null) : null;
+            $extension = is_string($path) ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+            $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
+            $eventPath = '#^event-phases/'.preg_quote((string) $event->id, '#').'/[A-Za-z0-9-]+\.(?:'
+                .implode('|', array_keys(self::EVENT_PHASE_MEDIA_CONTENT_TYPES)).')$#D';
+
+            if (! is_string($path)
+                || ! preg_match($eventPath, $path)
+                || ! is_string($name)
+                || $safeName !== $name
+                || ! is_string($signature)
+                || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
+                || ! isset(self::EVENT_PHASE_MEDIA_CONTENT_TYPES[$extension])
+                || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
+                throw ValidationException::withMessages([
+                    'media' => 'Un fichier de suivi n’a pas pu être vérifié. Veuillez le sélectionner à nouveau.',
+                ]);
+            }
+
+            $contentType = self::EVENT_PHASE_MEDIA_CONTENT_TYPES[$extension];
+            $validated[] = [
+                'file_path' => $path,
+                'original_name' => $name,
+                'media_type' => str_starts_with($contentType, 'image/')
+                    ? 'image'
+                    : (str_starts_with($contentType, 'audio/') ? 'audio' : 'video'),
+            ];
+        }
+
+        return $validated;
+    }
+
     private function appendPostImages(Post $post, array $uploadedImages, array $files): void
     {
         $media = $uploadedImages;
@@ -830,7 +937,15 @@ class AdminController extends Controller
             'notes' => 'nullable|string|max:20000',
             'media' => 'nullable|array',
             'media.*' => 'file|max:51200|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,m4v,mp3,wav,m4a,aac,ogg',
+            'uploaded_media' => 'nullable|string|max:100000|json',
         ]);
+        $uploadedMedia = $this->validatedUploadedEventPhaseMedia($data['uploaded_media'] ?? null, $event);
+        $files = $data['media'] ?? [];
+        if ($uploadedMedia && $files) {
+            throw ValidationException::withMessages([
+                'media' => 'Veuillez envoyer les nouveaux fichiers séparément.',
+            ]);
+        }
 
         $phase = EventPhase::firstOrNew([
             'event_id' => $event->id,
@@ -838,9 +953,7 @@ class AdminController extends Controller
         ]);
         $phase->notes = $data['notes'] ?? null;
 
-        $phase->save();
-
-        foreach ($data['media'] ?? [] as $file) {
+        foreach ($files as $file) {
             $mimeType = $file->getMimeType() ?? '';
             $mediaType = Str::startsWith($mimeType, 'image/')
                 ? 'image'
@@ -851,11 +964,19 @@ class AdminController extends Controller
                 throw new RuntimeException('Un fichier de suivi n’a pas pu être enregistré.');
             }
 
-            EventPhaseMedia::create([
-                'event_phase_id' => $phase->id,
+            $uploadedMedia[] = [
                 'media_type' => $mediaType,
                 'file_path' => $path,
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+            ];
+        }
+
+        $phase->save();
+
+        foreach ($uploadedMedia as $media) {
+            EventPhaseMedia::create([
+                'event_phase_id' => $phase->id,
+                ...$media,
             ]);
         }
 
