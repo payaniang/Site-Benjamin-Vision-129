@@ -156,7 +156,43 @@ class VercelBlobStorage
 
         $response->throw();
 
-        return $this->streamPrivateResponse($response, $fileName, $disposition);
+        return $this->streamFileResponse($response, $fileName, $disposition, 'private, no-store');
+    }
+
+    public function publicFileResponse(
+        string $path,
+        string $fileName
+    ): StreamedResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse {
+        $token = $this->token('public');
+
+        if (! $token) {
+            $disk = Storage::disk('public');
+            $normalizedPath = $this->normalizePath($path);
+            abort_unless($disk->exists($normalizedPath), 404);
+
+            return $disk->response(
+                $normalizedPath,
+                $this->safeFileName($fileName),
+                [
+                    'Cache-Control' => 'public, max-age=3600',
+                    'X-Content-Type-Options' => 'nosniff',
+                ],
+                'attachment'
+            );
+        }
+
+        $response = Http::connectTimeout(10)
+            ->timeout(120)
+            ->withOptions(['stream' => true])
+            ->get($this->blobUrl($token, $path, 'public'));
+
+        if ($response->status() === 404) {
+            abort(404);
+        }
+
+        $response->throw();
+
+        return $this->streamFileResponse($response, $fileName, 'attachment', 'public, max-age=3600');
     }
 
     private function upload(
@@ -201,10 +237,11 @@ class VercelBlobStorage
             ->throw();
     }
 
-    private function streamPrivateResponse(
+    private function streamFileResponse(
         HttpResponse $response,
         string $fileName,
-        string $disposition
+        string $disposition,
+        string $cacheControl
     ): StreamedResponse {
         $body = $response->toPsrResponse()->getBody();
         $headers = [
@@ -214,7 +251,7 @@ class VercelBlobStorage
                 $this->safeFileName($fileName),
                 Str::ascii($this->safeFileName($fileName)) ?: 'document'
             ),
-            'Cache-Control' => 'private, no-store',
+            'Cache-Control' => $cacheControl,
             'X-Content-Type-Options' => 'nosniff',
         ];
 

@@ -17,4 +17,8 @@
         @endif
     </div>
     <p>{{ $item->original_name }}</p>
+    <a class="button button-secondary small-button phase-gallery-download"
+        href="{{ route('events.phase-media.download', ['event' => $event, 'media' => $item]) }}">
+        Télécharger
+    </a>
 </article>

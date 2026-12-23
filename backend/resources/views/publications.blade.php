@@ -14,7 +14,7 @@
     <section class="section publication-section publication-page-section" aria-label="Toutes les publications">
         <div class="publication-stream">
             @forelse($posts as $post)
-                @include('partials.publication-card', ['post' => $post])
+                @include('partials.publication-card', ['post' => $post, 'showDownload' => true])
             @empty
                 <p class="empty">Aucune actualité publiée pour le moment.</p>
             @endforelse

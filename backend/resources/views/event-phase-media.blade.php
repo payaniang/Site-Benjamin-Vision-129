@@ -20,7 +20,7 @@
 
         <div class="phase-media-grid">
             @forelse($media as $item)
-                @include('partials.event-phase-media-item', ['item' => $item])
+                @include('partials.event-phase-media-item', ['item' => $item, 'event' => $event])
             @empty
                 <div class="empty">Aucun média n’a encore été ajouté pour cette phase.</div>
             @endforelse

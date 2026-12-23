@@ -32,6 +32,35 @@ document.querySelectorAll('.countdown').forEach((element) => {
     window.setInterval(updateCountdown, 60000);
 });
 
+const memberSearchInput = document.querySelector('[data-member-search-input]');
+
+if (memberSearchInput) {
+    const memberCards = [...document.querySelectorAll('[data-member-search]')];
+    const resultCount = document.querySelector('[data-member-search-count]');
+    const noResults = document.querySelector('[data-member-search-empty]');
+    const normalizeSearchText = (value) => value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase('fr');
+
+    const updateMemberSearch = () => {
+        const query = normalizeSearchText(memberSearchInput.value.trim());
+        let visibleCount = 0;
+
+        memberCards.forEach((card) => {
+            const matches = normalizeSearchText(card.dataset.memberSearch || '').includes(query);
+            card.hidden = !matches;
+            visibleCount += matches ? 1 : 0;
+        });
+
+        resultCount.textContent = `${visibleCount} membre${visibleCount === 1 ? '' : 's'} trouvé${visibleCount === 1 ? '' : 's'}.`;
+        noResults.hidden = visibleCount !== 0;
+    };
+
+    memberSearchInput.addEventListener('input', updateMemberSearch);
+    updateMemberSearch();
+}
+
 const approvalStatus = document.querySelector('[data-member-approval-check]');
 const approvalHeading = document.querySelector('.registration-confirmation-message h1');
 

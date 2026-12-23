@@ -10,7 +10,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/splash', [PublicController::class, 'home'])->name('splash');
 Route::get('/actualites', [PublicController::class, 'publications'])->name('publications');
+Route::get('/actualites/{post}/telecharger', [PublicController::class, 'downloadPublicationImage'])
+    ->name('publications.download');
 Route::get('/evenements', [PublicController::class, 'events'])->name('events');
+Route::get('/evenements/{event}/medias/telecharger', [PublicController::class, 'downloadEventMedia'])
+    ->name('events.media.download');
+Route::get('/evenements/{event}/medias/{media}/telecharger', [PublicController::class, 'downloadEventPhaseMedia'])
+    ->name('events.phase-media.download');
 Route::get('/evenements/{event}', [PublicController::class, 'eventShow'])->name('events.show');
 Route::get('/evenements/{event}/suivi-complet', [PublicController::class, 'eventFollowUp'])->name('events.followup');
 Route::get('/evenements/{event}/suivi/{phase}', [PublicController::class, 'eventPhase'])->name('events.phase');

@@ -20,6 +20,7 @@
                 'event' => $event,
                 'showAdminActions' => true,
                 'showFollowupLink' => true,
+                'showMediaDownload' => true,
             ])
         @empty
             <div class="empty">Aucun événement publié pour le moment.</div>

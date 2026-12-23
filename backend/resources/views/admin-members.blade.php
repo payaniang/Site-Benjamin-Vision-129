@@ -12,8 +12,21 @@
     </section>
 
     <section class="section admin-page-content member-list-page">
+        @if($members->isNotEmpty())
+            <div class="member-search">
+                <label for="member-search-input">Rechercher un membre par prénom ou nom</label>
+                <input
+                    id="member-search-input"
+                    type="search"
+                    data-member-search-input
+                    autocomplete="off"
+                    placeholder="Commencez à saisir un prénom ou un nom"
+                >
+                <p data-member-search-count role="status" aria-live="polite"></p>
+            </div>
+        @endif
         @forelse($members as $member)
-            <article class="admin-member-card">
+            <article class="admin-member-card" data-member-search="{{ $member->first_name }} {{ $member->last_name }}">
                 @include('partials.profile-avatar', ['profileName' => $member->first_name.' '.$member->last_name, 'photoPath' => $member->profile_photo_path, 'sizeClass' => 'member-avatar'])
                 <div class="member-identity">
                     <h2>{{ $member->first_name }} {{ $member->last_name }}</h2>
@@ -35,5 +48,8 @@
         @empty
             <div class="empty">Aucun membre enregistré pour le moment.</div>
         @endforelse
+        @if($members->isNotEmpty())
+            <p class="empty" data-member-search-empty hidden>Aucun membre ne correspond à cette recherche.</p>
+        @endif
     </section>
 @endsection

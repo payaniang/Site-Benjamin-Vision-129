@@ -33,6 +33,10 @@
             <span class="home-event-more">Voir les détails <span aria-hidden="true">↗</span></span>
         </div>
     </a>
+    @if(($showMediaDownload ?? false) && ($event->media_path || $event->poster_path))
+        <a class="button button-secondary small-button event-card-download"
+            href="{{ route('events.media.download', $event) }}">Télécharger le média</a>
+    @endif
     @if($showFollowupLink)
         @php($eventMediaCount = $event->phases->sum(fn ($phase) => $phase->media->count()))
         @if($eventMediaCount > 0)

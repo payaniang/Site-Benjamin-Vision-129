@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -492,6 +493,77 @@ class ExampleTest extends TestCase
                 '<div class="publication-media">',
                 '<img class="publication-image"',
             ], false);
+    }
+
+    public function test_publication_images_can_be_downloaded_but_unpublished_and_video_media_cannot(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        Http::fake([
+            'https://publicstore.public.blob.vercel-storage.com/*' => Http::response(
+                'image contents',
+                200,
+                ['Content-Type' => 'image/png']
+            ),
+        ]);
+
+        $post = Post::create([
+            'title' => 'Affiche de l’événement',
+            'type' => 'image',
+            'media_path' => 'publications/affiche.png',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(route('publications.download', $post));
+        $response
+            ->assertOk()
+            ->assertHeader('content-type', 'image/png')
+            ->assertHeader('x-content-type-options', 'nosniff');
+
+        $this->get(route('publications'))
+            ->assertOk()
+            ->assertSee(route('publications.download', $post), false)
+            ->assertSee('Télécharger l’image');
+
+        $this->assertStringContainsString(
+            'attachment',
+            $response->headers->get('content-disposition')
+        );
+
+        $draft = Post::create([
+            'title' => 'Brouillon',
+            'type' => 'image',
+            'media_path' => 'publications/brouillon.png',
+            'published_at' => null,
+        ]);
+        $video = Post::create([
+            'title' => 'Vidéo',
+            'type' => 'video',
+            'media_path' => 'publications/video.mp4',
+            'published_at' => now(),
+        ]);
+
+        $this->get(route('publications.download', $draft))->assertNotFound();
+        $this->get(route('publications.download', $video))->assertNotFound();
+    }
+
+    public function test_admin_member_list_includes_live_name_search_controls(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $member = Member::create([
+            'first_name' => 'Moussa',
+            'last_name' => 'Fall',
+            'phone' => '770000123',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.members.index'))
+            ->assertOk()
+            ->assertSee('data-member-search-input', false)
+            ->assertSee('data-member-search="Moussa Fall"', false)
+            ->assertSee('data-member-search-count', false);
     }
 
     public function test_only_administrators_can_open_the_admin_area_or_sign_in(): void
@@ -1134,13 +1206,37 @@ class ExampleTest extends TestCase
             ->assertSee('Événement : Événement avec suivi')
             ->assertSee('Phase <em>Avant l’événement</em>', false)
             ->assertSee('preparation.jpg')
+            ->assertSee(route('events.phase-media.download', [
+                'event' => $event,
+                'media' => $phase->media->firstWhere('original_name', 'preparation.jpg'),
+            ]), false)
             ->assertSee('interview.mp4')
             ->assertSee('temoignage.mp3')
             ->assertSee('<video controls', false)
             ->assertSee('<audio controls', false);
 
+        $phaseImage = $phase->media->firstWhere('original_name', 'preparation.jpg');
+        $phaseDownloadResponse = $this->get(route('events.phase-media.download', [
+            'event' => $event,
+            'media' => $phaseImage,
+        ]))->assertOk();
+        $this->assertStringContainsString(
+            'attachment',
+            $phaseDownloadResponse->headers->get('content-disposition')
+        );
+
         $this->get(route('events.phase', ['event' => $event, 'phase' => 'invalide']))
             ->assertNotFound();
+
+        $otherEvent = Event::create([
+            'title' => 'Autre événement',
+            'starts_at' => now()->addDays(5),
+            'location' => 'Dakar',
+        ]);
+        $this->get(route('events.phase-media.download', [
+            'event' => $otherEvent,
+            'media' => $phaseImage,
+        ]))->assertNotFound();
     }
 
     public function test_homepage_orders_upcoming_events_by_date_while_other_lists_use_recent_addition(): void
@@ -1201,7 +1297,8 @@ class ExampleTest extends TestCase
         $this->get(route('events'))
             ->assertOk()
             ->assertSee('Dakar')
-            ->assertSee(asset('storage/'.$event->media_path), false);
+            ->assertSee(asset('storage/'.$event->media_path), false)
+            ->assertSee(route('events.media.download', $event), false);
 
         $this->get(route('events.show', $event))
             ->assertOk()
@@ -1227,7 +1324,18 @@ class ExampleTest extends TestCase
             ->assertSee(route('events.show', $video), false)
             ->assertSee('<video class="event-media-video" muted', false);
         $this->get(route('events.show', $video))
-            ->assertSee('<video class="event-media-video" controls', false);
+            ->assertSee('<video class="event-media-video" controls', false)
+            ->assertSee(route('events.media.download', $video), false);
+
+        $videoDownloadResponse = $this->get(route('events.media.download', $video))->assertOk();
+        $this->assertStringContainsString(
+            'attachment',
+            $videoDownloadResponse->headers->get('content-disposition')
+        );
+        $this->assertStringContainsString(
+            'presentation.mp4',
+            $videoDownloadResponse->headers->get('content-disposition')
+        );
 
         $this->post(route('admin.event.store'), [
             'title' => 'Événement document',
@@ -1243,7 +1351,14 @@ class ExampleTest extends TestCase
             ->assertSee(route('events.show', $document), false);
         $this->get(route('events.show', $document))
             ->assertSee('programme.pdf')
-            ->assertSee('Ouvrir ou télécharger le fichier');
+            ->assertSee('Ouvrir ou télécharger le fichier')
+            ->assertSee(route('events.media.download', $document), false);
+
+        $documentDownloadResponse = $this->get(route('events.media.download', $document))->assertOk();
+        $this->assertStringContainsString(
+            'programme.pdf',
+            $documentDownloadResponse->headers->get('content-disposition')
+        );
     }
 
     public function test_admin_can_upload_event_media_directly_to_blob_and_save_the_signed_path(): void

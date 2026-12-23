@@ -26,6 +26,10 @@
             @if($event->media_url)
                 <a class="event-link" href="{{ $event->media_url }}" target="_blank" rel="noopener noreferrer">Lien associé ↗</a>
             @endif
+            @if($event->media_path || $event->poster_path)
+                <a class="button button-secondary small-button event-media-download"
+                    href="{{ route('events.media.download', $event) }}">Télécharger le média</a>
+            @endif
             @if(auth()->check() && auth()->user()->is_admin)
                 <div class="event-admin-actions">
                     <a class="button button-secondary small-button" href="{{ route('admin.event.edit', $event) }}">Modifier</a>
@@ -64,7 +68,7 @@
                 @if($phaseRecord?->media->isNotEmpty())
                     <div class="phase-media-grid">
                         @foreach($phaseRecord->media as $item)
-                            @include('partials.event-phase-media-item', ['item' => $item])
+                            @include('partials.event-phase-media-item', ['item' => $item, 'event' => $event])
                         @endforeach
                     </div>
                 @else

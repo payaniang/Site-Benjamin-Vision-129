@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\EventPhaseMedia;
 use App\Models\Member;
 use App\Models\MembershipApplication;
 use App\Models\Post;
 use App\Support\PhoneNumber;
+use App\Support\VercelBlobStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -55,6 +57,19 @@ class PublicController extends Controller
         ]);
     }
 
+    public function downloadPublicationImage(Post $post, VercelBlobStorage $blobStorage)
+    {
+        abort_unless($this->publishedPostsQuery()->whereKey($post->getKey())->exists(), 404);
+
+        $mediaPath = $post->media_path;
+        abort_unless(is_string($mediaPath) && $mediaPath !== '', 404);
+
+        $extension = strtolower(pathinfo($mediaPath, PATHINFO_EXTENSION));
+        abort_unless(in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'], true), 404);
+
+        return $blobStorage->publicFileResponse($mediaPath, $post->title.'.'.$extension);
+    }
+
     public function events()
     {
         return view('events', [
@@ -77,6 +92,27 @@ class PublicController extends Controller
             'phaseLabels' => $phaseLabels,
             'mediaCount' => $event->phases->sum(fn ($phase) => $phase->media->count()),
         ]);
+    }
+
+    public function downloadEventMedia(Event $event, VercelBlobStorage $blobStorage)
+    {
+        $path = $event->media_path ?: $event->poster_path;
+        abort_unless(is_string($path) && $path !== '', 404);
+
+        return $blobStorage->publicFileResponse(
+            $path,
+            $event->media_name ?: basename(str_replace('\\', '/', $path))
+        );
+    }
+
+    public function downloadEventPhaseMedia(
+        Event $event,
+        EventPhaseMedia $media,
+        VercelBlobStorage $blobStorage
+    ) {
+        abort_unless($media->phase()->where('event_id', $event->getKey())->exists(), 404);
+
+        return $blobStorage->publicFileResponse($media->file_path, $media->original_name);
     }
 
     public function eventFollowUp(Event $event)
