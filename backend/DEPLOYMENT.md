@@ -26,7 +26,9 @@ The command prompts for a password without echoing it, requires at least 16 char
 - If TLS terminates at a reverse proxy, configure Laravel to trust only the proxy addresses documented by the hosting provider.
 - Store `APP_KEY` and database credentials in the host's secret-variable settings. Do not reuse local credentials. Restrict database access to the application host and enable database TLS where available.
 - The root `Dockerfile` starts Laravel with FrankenPHP and serves the root `public` directory. Keep Vercel's project root at the repository root; Laravel code remains in `backend` and the separate `frontend` directory is not copied into the runtime image.
-- Vercel's Container runtime has been documented as beta; confirm it is enabled and available for this project before selecting it. Do not deploy if Vercel does not offer the required container runtime.
+- Vercel's Container runtime is beta and uses a read-only filesystem except for `/tmp`. The Docker image precompiles Blade views, and production logs go to stderr; keep sessions and cache on TiDB and uploads in Blob.
+- The container listens on the configured `PORT`, defaulting to 80 for Vercel.
+- Confirm the Container runtime is enabled and available for this project before selecting it. Do not deploy if Vercel does not offer the required container runtime.
 - For TiDB Cloud, set `MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt` and `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true`. The image installs the system CA bundle and the MySQL PDO extension.
 
 ## Passwords, uploads, and backups
