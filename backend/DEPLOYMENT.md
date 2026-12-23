@@ -17,7 +17,15 @@ php artisan migrate --force
 php artisan admin:create-first "Administrator Name" admin@example.com
 ```
 
-The command prompts for a password without echoing it, requires at least 16 characters, and refuses to create another initial admin if one already exists. Add additional administrators from the protected admin area.
+The command prompts for a password without echoing it, requires at least 8 characters, and refuses to create another initial admin if one already exists. Add additional administrators from the protected admin area.
+
+To reset an administrator password from the hosting shell, use the exact account email:
+
+```text
+php artisan --env=production admin:reset-password admin@example.com
+```
+
+The command only updates an existing administrator and prompts twice for a password without echoing it. It requires at least 8 characters and does not change the account email or administrator access.
 
 ## HTTPS and application secrets
 
@@ -36,6 +44,7 @@ The command prompts for a password without echoing it, requires at least 16 char
 - User, member, and membership-application password attributes are hashed automatically and hidden from model serialization. Passwords cannot be recovered in plain text.
 - Create two Vercel Blob stores before enabling production uploads: a **public** store for media and a **private** store for commission follow-up documents. Blob access mode is fixed when the store is created.
 - Add the stores' read-write tokens to Vercel as the secret environment variables `BLOB_PUBLIC_READ_WRITE_TOKEN` and `BLOB_PRIVATE_READ_WRITE_TOKEN`, and set `VERCEL_BLOB_REQUIRED=true`. Never add token values to Git or share them in chat. Local development continues to use Laravel's local disks when Blob is not required.
+- Event media is uploaded by the administrator's browser directly to the public Blob store, avoiding Vercel's request-body limit. Laravel issues a short-lived client token restricted to one `events/` pathname, the detected file type, and a maximum size of 35 MiB; the read-write token stays server-side. Deploy the updated `public/assets/js/site.js` with the Laravel changes for this flow to work.
 - Private follow-up files are fetched with the private store token and streamed by Laravel through the existing administrator-only routes with `Cache-Control: private, no-store`; do not expose their Blob URLs in public pages.
 - Backups are not configured yet. Before entering real data, enable encrypted daily TiDB backups with off-site retention, back up Blob files separately, restrict backup access, and perform a restore test. Keep backup files out of the repository.
 - Set up a real mail provider if the application needs to send email; do not use production member data for delivery tests.

@@ -29,7 +29,10 @@
                     <h3>Membres ({{ $commission->members->count() }})</h3>
                     @forelse($commission->members as $member)
                         <div class="commission-member-row">
-                            <span>{{ $member->first_name }} {{ $member->last_name }} · @include('partials.admin-whatsapp-link', ['phone' => $member->phone, 'displayPhone' => '+221 '.$member->phone, 'label' => $member->first_name.' '.$member->last_name])</span>
+                            <div class="commission-member-identity">
+                                @include('partials.profile-avatar', ['profileName' => $member->first_name.' '.$member->last_name, 'photoPath' => $member->profile_photo_path, 'sizeClass' => 'member-avatar'])
+                                <span>{{ $member->first_name }} {{ $member->last_name }} · @include('partials.admin-whatsapp-link', ['phone' => $member->phone, 'displayPhone' => '+221 '.$member->phone, 'label' => $member->first_name.' '.$member->last_name])</span>
+                            </div>
                             <div class="admin-post-actions">
                                 <a class="button button-secondary small-button" href="{{ route('admin.member.edit', $member) }}">Modifier</a>
                                 <form method="post" action="{{ route('admin.member.delete', $member) }}" onsubmit="return confirm('Supprimer ce membre ?')">

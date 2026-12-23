@@ -93,8 +93,15 @@ if (approvalStatus) {
 }
 
 const splashScreen = document.querySelector('[data-splash-screen]');
+const splashSessionKey = 'benjamin-vision-129:splash-seen';
 
-if (splashScreen) {
+if (!splashScreen) {
+    window.sessionStorage.setItem(splashSessionKey, 'true');
+} else if (window.sessionStorage.getItem(splashSessionKey) === 'true') {
+    splashScreen.remove();
+} else {
+    window.sessionStorage.setItem(splashSessionKey, 'true');
+    splashScreen.classList.add('is-active');
     const countdownDisplay = splashScreen.querySelector('[data-splash-countdown]');
     const pageRegions = [
         ...document.querySelectorAll('body > header, body > footer, main > *:not([data-splash-screen])'),
@@ -180,3 +187,116 @@ if (profilePhotoDialog) {
         profilePhotoPreview.alt = '';
     });
 }
+
+document.querySelectorAll('[data-event-media-upload]').forEach((form) => {
+    const fileInput = form.querySelector('input[type="file"][name="media"]');
+    const status = form.querySelector('[data-event-media-upload-status]');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const pathnameInput = form.querySelector('[name="uploaded_media_path"]');
+    const nameInput = form.querySelector('[name="uploaded_media_name"]');
+    const signatureInput = form.querySelector('[name="uploaded_media_signature"]');
+
+    fileInput.addEventListener('change', () => {
+        pathnameInput.value = '';
+        nameInput.value = '';
+        signatureInput.value = '';
+        status.textContent = '';
+    });
+
+    form.addEventListener('submit', async (event) => {
+        const file = fileInput.files[0];
+        if (!file) {
+            return;
+        }
+
+        event.preventDefault();
+        if (file.size > 35 * 1024 * 1024) {
+            status.textContent = 'Le fichier ne doit pas dépasser 35 Mo.';
+            return;
+        }
+
+        submitButton.disabled = true;
+        fileInput.disabled = true;
+        status.textContent = 'Préparation de l’envoi…';
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            const tokenResponse = await fetch(form.dataset.eventMediaUploadTokenUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ name: file.name, size: file.size }),
+            });
+            const upload = await tokenResponse.json();
+
+            if (!tokenResponse.ok) {
+                const validationMessage = Object.values(upload.errors || {}).flat()[0];
+                throw new Error(validationMessage || upload.message || 'Impossible de préparer le fichier.');
+            }
+
+            status.textContent = 'Envoi du fichier… 0 %';
+            const result = await new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                const requestId = `${upload.store_id}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
+                const url = `https://vercel.com/api/blob/?pathname=${encodeURIComponent(upload.pathname)}`;
+
+                request.open('PUT', url);
+                request.setRequestHeader('Authorization', `Bearer ${upload.client_token}`);
+                request.setRequestHeader('x-vercel-blob-store-id', upload.store_id);
+                request.setRequestHeader('x-api-version', '13');
+                request.setRequestHeader('x-api-blob-request-id', requestId);
+                request.setRequestHeader('x-api-blob-request-attempt', '0');
+                request.setRequestHeader('x-vercel-blob-access', 'public');
+                request.setRequestHeader('x-content-type', upload.content_type);
+
+                request.upload.addEventListener('progress', (progress) => {
+                    if (progress.lengthComputable) {
+                        status.textContent = `Envoi du fichier… ${Math.round((progress.loaded / progress.total) * 100)} %`;
+                    }
+                });
+                request.addEventListener('load', () => {
+                    let response;
+                    try {
+                        response = JSON.parse(request.responseText);
+                    } catch {
+                        reject(new Error('Vercel Blob a renvoyé une réponse invalide.'));
+                        return;
+                    }
+
+                    if (request.status < 200 || request.status >= 300) {
+                        reject(new Error(response.error && response.error.message
+                            ? response.error.message
+                            : 'Échec de l’envoi vers Vercel Blob.'));
+                        return;
+                    }
+
+                    if (response.pathname !== upload.pathname) {
+                        reject(new Error('Le chemin du fichier reçu ne correspond pas à celui autorisé.'));
+                        return;
+                    }
+
+                    resolve(response);
+                });
+                request.addEventListener('error', () => reject(new Error('Connexion à Vercel Blob impossible.')));
+                request.addEventListener('abort', () => reject(new Error('Envoi du fichier interrompu.')));
+                request.send(file);
+            });
+
+            pathnameInput.value = result.pathname;
+            nameInput.value = upload.name;
+            signatureInput.value = upload.signature;
+            fileInput.value = '';
+            status.textContent = 'Fichier envoyé. Enregistrement de l’événement…';
+            HTMLFormElement.prototype.submit.call(form);
+        } catch (error) {
+            console.error(error);
+            status.textContent = error.message || 'L’envoi du fichier a échoué. Réessayez.';
+            submitButton.disabled = false;
+            fileInput.disabled = false;
+        }
+    });
+});

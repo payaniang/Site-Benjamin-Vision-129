@@ -34,11 +34,11 @@ class CreateInitialAdministrator extends Command
             return self::FAILURE;
         }
 
-        $password = $this->secret('Choisissez un mot de passe admin de 16 caractères minimum');
+        $password = $this->secret('Choisissez un mot de passe admin de 8 caractères minimum');
         $confirmation = $this->secret('Confirmez le mot de passe');
 
-        if (! is_string($password) || strlen($password) < 16 || ! hash_equals($password, (string) $confirmation)) {
-            $this->error('Le mot de passe doit contenir au moins 16 caractères et les deux saisies doivent correspondre.');
+        if (! is_string($password) || strlen($password) < 8 || ! hash_equals($password, (string) $confirmation)) {
+            $this->error('Le mot de passe doit contenir au moins 8 caractères et les deux saisies doivent correspondre.');
 
             return self::FAILURE;
         }

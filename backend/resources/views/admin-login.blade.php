@@ -6,7 +6,7 @@
     <section class="login-wrap">
         <form class="login-card" method="post" action="{{ route('admin.login') }}">
             @csrf
-            <img class="login-logo" src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+            @include('partials.brand-logo-svg', ['class' => 'login-logo'])
             <span class="eyebrow">Accès sécurisé</span>
             <h1>Espace administrateur</h1>
             <p>Cette connexion est réservée aux administrateurs de l’association.</p>

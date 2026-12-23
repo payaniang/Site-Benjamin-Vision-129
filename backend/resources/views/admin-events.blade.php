@@ -17,6 +17,7 @@
                         <span class="event-status">{{ $event->statusLabel() }}</span>
                         <h2>{{ $event->title }}</h2>
                         <p>{{ $event->starts_at->format('d.m.Y') }} · {{ $event->location }}</p>
+                        <small class="admin-content-author">Publié par : {{ $event->creator?->name ?? 'Non renseigné' }}</small>
                     </div>
                     <div class="event-admin-actions">
                         <a class="button button-secondary small-button" href="{{ route('admin.event.edit', $event) }}">Modifier</a>

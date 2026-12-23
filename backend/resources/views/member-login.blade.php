@@ -3,10 +3,10 @@
 @section('title', 'Connexion membre — Benjamin Vision 129')
 
 @section('content')
-    <section class="login-wrap">
+    <section class="login-wrap member-login-wrap">
         <form class="login-card" method="post" action="{{ route('member.login') }}">
             @csrf
-            <img class="login-logo" src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+            @include('partials.brand-logo-svg', ['class' => 'login-logo'])
             <nav class="auth-switch" aria-label="Compte membre">
                 <a class="is-active" href="{{ route('member.login') }}" aria-current="page">Connexion</a>
                 <a href="{{ route('member.register') }}">Inscription</a>

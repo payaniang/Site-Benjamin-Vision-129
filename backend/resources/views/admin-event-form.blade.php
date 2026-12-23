@@ -14,13 +14,17 @@
     <section class="section event-form-section">
         <form class="event-editor" method="post"
             action="{{ $event->exists ? route('admin.event.update', $event) : route('admin.event.store') }}"
-            enctype="multipart/form-data">
+            enctype="multipart/form-data"
+            @if(config('services.vercel_blob.public_token'))
+                data-event-media-upload
+                data-event-media-upload-token-url="{{ route('admin.event.media-upload-token') }}"
+            @endif>
             @csrf
             @if($event->exists)
                 @method('put')
             @endif
             <div class="event-editor-heading">
-                <img src="{{ asset('assets/images/logo.png') }}" alt="">
+                @include('partials.brand-logo-svg', ['class' => 'event-editor-logo'])
                 <div><span class="eyebrow">Fiche événement</span><h2>Les informations essentielles</h2></div>
             </div>
             <label>Nom de l’événement
@@ -46,8 +50,16 @@
                 <label>Image, vidéo ou document <span class="optional">(facultatif)</span>
                     <input type="file" name="media" accept="image/*,video/mp4,video/quicktime,video/webm,video/x-msvideo,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx">
                     <span class="optional">Image, vidéo ou document PDF/Office. Taille maximale : 35 Mo.</span>
+                    <span class="optional" data-event-media-upload-status role="status" aria-live="polite">
+                        @if(old('uploaded_media_path'))
+                            Fichier envoyé, prêt à être enregistré.
+                        @endif
+                    </span>
                 </label>
             </div>
+            <input type="hidden" name="uploaded_media_path" value="{{ old('uploaded_media_path') }}">
+            <input type="hidden" name="uploaded_media_name" value="{{ old('uploaded_media_name') }}">
+            <input type="hidden" name="uploaded_media_signature" value="{{ old('uploaded_media_signature') }}">
             <label>Lien associé <span class="optional">(facultatif)</span>
                 <input type="url" name="media_url" maxlength="2048" value="{{ old('media_url', $event->media_url) }}" placeholder="https://...">
                 <span class="optional">L’image pourra être cliquée pour ouvrir ce lien.</span>

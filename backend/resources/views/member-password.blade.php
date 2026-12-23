@@ -7,7 +7,7 @@
         <form class="login-card" method="post" action="{{ route('member.password.update') }}">
             @csrf
             @method('put')
-            <img class="login-logo" src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+            @include('partials.brand-logo-svg', ['class' => 'login-logo'])
             <span class="eyebrow">Première connexion</span>
             <h1>Choisir un nouveau mot de passe</h1>
             <p>Pour protéger votre espace, remplacez le mot de passe provisoire par un mot de passe personnel d’au moins 8 caractères.</p>

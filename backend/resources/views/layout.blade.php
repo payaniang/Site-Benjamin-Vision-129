@@ -26,7 +26,7 @@
     @endphp
     <header class="top">
         <a class="brand" href="{{ route('home') }}">
-            <img src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+            @include('partials.brand-logo-svg')
             <span>BENJAMIN <b>VISION 129</b><small>Au service du Mahdi (PSL)</small></span>
         </a>
         <button class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false"
@@ -77,7 +77,9 @@
     </header>
 
     <main>
-        @if(session('membership_notice'))
+        @if($isAdmin && session('admin_success'))
+            <div class="notice" role="status">{{ session('admin_success') }}</div>
+        @elseif(session('membership_notice'))
             <div class="notice approval-status" data-auto-dismiss-notice role="status" aria-live="polite">
                 {{ session('membership_notice') }}
             </div>
@@ -115,7 +117,7 @@
     <footer class="site-footer">
         <div class="footer-brand">
             <a class="footer-brand-link" href="{{ route('home') }}">
-                <img src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+                @include('partials.brand-logo-svg')
                 <span><strong>BENJAMIN VISION 129</strong><small>Au service du Mahdi (PSL)</small></span>
             </a>
         </div>

@@ -6,7 +6,7 @@
     <section class="login-wrap register-wrap">
         <form class="login-card register-card" method="post" action="{{ route('join') }}">
             @csrf
-            <img class="login-logo" src="{{ asset('assets/images/logo.png') }}" alt="Logo Benjamin Vision 129">
+            @include('partials.brand-logo-svg', ['class' => 'login-logo'])
             <nav class="auth-switch" aria-label="Compte membre">
                 <a href="{{ route('member.login') }}">Connexion</a>
                 <a class="is-active" href="{{ route('member.register') }}" aria-current="page">Inscription</a>

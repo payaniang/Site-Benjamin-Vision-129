@@ -15,6 +15,7 @@
                     <div>
                         <span class="tag">{{ strtoupper($post->type) }} · {{ $post->published_at?->format('d.m.Y') }}</span>
                         <h2>{{ $post->title }}</h2>
+                        <small class="admin-content-author">Publié par : {{ $post->creator?->name ?? 'Non renseigné' }}</small>
                     </div>
                 </header>
                 @if($post->media_path)

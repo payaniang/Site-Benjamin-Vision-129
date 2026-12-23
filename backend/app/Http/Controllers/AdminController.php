@@ -25,6 +25,27 @@ use RuntimeException;
 
 class AdminController extends Controller
 {
+    private const MAX_EVENT_MEDIA_SIZE = 35840 * 1024;
+
+    private const EVENT_MEDIA_CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'mp4' => 'video/mp4',
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
+        'avi' => 'video/x-msvideo',
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ];
+
     public function __construct(private readonly VercelBlobStorage $blobStorage)
     {
     }
@@ -73,7 +94,7 @@ class AdminController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->route('home')->with('skip_splash', true);
     }
 
     public function dashboard()
@@ -183,7 +204,7 @@ class AdminController extends Controller
     public function eventsIndex()
     {
         return view('admin-events', [
-            'events' => Event::with('phases.media')->latest('created_at')->latest('id')->get(),
+            'events' => Event::with(['creator', 'phases.media'])->latest('created_at')->latest('id')->get(),
         ]);
     }
 
@@ -224,7 +245,9 @@ class AdminController extends Controller
 
     public function postsIndex()
     {
-        return view('admin-posts', ['posts' => Post::latest('created_at')->latest('id')->get()]);
+        return view('admin-posts', [
+            'posts' => Post::with('creator')->latest('created_at')->latest('id')->get(),
+        ]);
     }
 
     public function createPost()
@@ -316,9 +339,13 @@ class AdminController extends Controller
             'type' => $data['type'],
             'media_path' => $path ? 'storage/'.$path : null,
             'published_at' => now(),
+            'created_by' => Auth::id(),
         ]);
 
-        return redirect()->route('home')->with('success', 'Publication mise en ligne.');
+        return redirect()->route('home')->with([
+            'admin_success' => 'Publication mise en ligne.',
+            'skip_splash' => true,
+        ]);
     }
 
     public function deletePost(Post $post)
@@ -337,9 +364,47 @@ class AdminController extends Controller
         return view('admin-event-form', ['event' => new Event()]);
     }
 
+    public function createEventMediaUploadToken(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'size' => 'required|integer|min:1|max:'.self::MAX_EVENT_MEDIA_SIZE,
+        ]);
+        $name = basename(str_replace('\\', '/', $data['name']));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $contentType = self::EVENT_MEDIA_CONTENT_TYPES[$extension] ?? null;
+
+        if (! $contentType) {
+            throw ValidationException::withMessages([
+                'name' => 'Ce format de fichier ne peut pas être envoyé.',
+            ]);
+        }
+
+        $pathname = 'events/'.Str::uuid().'.'.$extension;
+        $upload = $this->blobStorage->createClientUploadToken(
+            $pathname,
+            [$contentType],
+            self::MAX_EVENT_MEDIA_SIZE
+        );
+
+        if (! $upload) {
+            return response()->json([
+                'message' => 'Le stockage direct des fichiers n’est pas configuré.',
+            ], 503);
+        }
+
+        return response()->json([
+            ...$upload,
+            'content_type' => $contentType,
+            'name' => Str::limit($name, 255, ''),
+            'signature' => $this->eventMediaSignature($pathname, Str::limit($name, 255, '')),
+        ]);
+    }
+
     public function storeEvent(Request $request)
     {
         $event = new Event();
+        $event->created_by = Auth::id();
         $event->fill(Arr::only($this->validateEvent($request), [
             'title',
             'description',
@@ -356,7 +421,10 @@ class AdminController extends Controller
             EventPhase::firstOrCreate(['event_id' => $event->id, 'phase' => $phase]);
         }
 
-        return redirect()->route('events')->with('success', 'Événement ajouté et publié.');
+        return redirect()->route('home')->with([
+            'admin_success' => 'Événement ajouté et publié.',
+            'skip_splash' => true,
+        ]);
     }
 
     public function editEvent(Event $event)
@@ -391,6 +459,9 @@ class AdminController extends Controller
             'ends_at' => 'nullable|date|after_or_equal:starts_at',
             'media' => 'nullable|file|max:35840|mimes:jpg,jpeg,png,webp,gif,mp4,mov,webm,avi,pdf,doc,docx,ppt,pptx,xls,xlsx',
             'media_url' => 'nullable|url:http,https|max:2048',
+            'uploaded_media_path' => ['nullable', 'string', 'max:950', 'regex:/^events\/[A-Za-z0-9-]+\.[A-Za-z0-9]+$/'],
+            'uploaded_media_name' => 'nullable|string|max:255',
+            'uploaded_media_signature' => 'nullable|string|size:64',
         ], [
             'media.max' => 'Le fichier ne doit pas dépasser 35 Mo.',
         ]);
@@ -418,9 +489,43 @@ class AdminController extends Controller
                         || in_array($extension, ['mp4', 'mov', 'webm', 'avi'], true)
                             ? 'video'
                             : 'file');
+        } elseif ($request->filled('uploaded_media_path')
+            || $request->filled('uploaded_media_name')
+            || $request->filled('uploaded_media_signature')) {
+            $path = (string) $request->input('uploaded_media_path');
+            $name = (string) $request->input('uploaded_media_name');
+            $signature = (string) $request->input('uploaded_media_signature');
+            $expectedSignature = $this->eventMediaSignature($path, $name);
+
+            if (! hash_equals($expectedSignature, $signature)) {
+                throw ValidationException::withMessages([
+                    'media' => 'Le fichier envoyé n’a pas pu être vérifié. Veuillez le sélectionner à nouveau.',
+                ]);
+            }
+
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            if (! isset(self::EVENT_MEDIA_CONTENT_TYPES[$extension])) {
+                throw ValidationException::withMessages([
+                    'media' => 'Le format du fichier envoyé n’est pas autorisé.',
+                ]);
+            }
+
+            $this->clearEventMedia($event);
+            $event->media_path = $path;
+            $event->media_name = Str::limit($name, 255, '');
+            $event->media_type = str_starts_with(self::EVENT_MEDIA_CONTENT_TYPES[$extension], 'image/')
+                ? 'image'
+                : (str_starts_with(self::EVENT_MEDIA_CONTENT_TYPES[$extension], 'video/')
+                    ? 'video'
+                    : 'file');
         } elseif ($request->boolean('remove_media')) {
             $this->clearEventMedia($event);
         }
+    }
+
+    private function eventMediaSignature(string $pathname, string $name): string
+    {
+        return hash_hmac('sha256', $pathname."\n".$name, (string) config('app.key'));
     }
 
     private function clearEventMedia(Event $event): void

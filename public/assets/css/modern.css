@@ -23,12 +23,12 @@ body {
     border-bottom-color: rgba(18, 57, 47, .08);
 }
 
-.brand img {
+.brand .brand-logo-svg {
     width: 58px;
     height: 58px;
-    padding: 3px;
-    border-radius: 13px;
-    background: #fff;
+    flex: none;
+    color: var(--green);
+    overflow: visible;
 }
 
 .brand span {
@@ -790,11 +790,12 @@ footer img {
     gap: 12px;
 }
 
-.footer-brand-link img {
-    width: 58px;
-    height: 50px;
-    background: #fff;
-    object-fit: contain;
+.footer-brand-link .brand-logo-svg {
+    width: 78px;
+    height: 48px;
+    flex: none;
+    color: #e7f1e8;
+    overflow: visible;
 }
 
 .footer-brand-link span {
@@ -1063,10 +1064,42 @@ footer img {
 
 .login-logo {
     display: block;
-    width: 74px;
-    height: 74px;
-    object-fit: contain;
+    width: 140px;
+    height: 62px;
     margin: 0 auto 20px;
+}
+
+.brand-logo-svg__line,
+.brand-logo-svg__word,
+.brand-logo-svg__tagline {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.brand-logo-svg__line {
+    stroke-width: 2.4;
+}
+
+.brand-logo-svg__line--inner {
+    opacity: .55;
+}
+
+.brand-logo-svg__line--tip {
+    stroke-width: 2;
+}
+
+.brand-logo-svg__word {
+    font: italic 700 58px Georgia, serif;
+    letter-spacing: -2px;
+    stroke-width: 1.4;
+}
+
+.brand-logo-svg__tagline {
+    font: 700 13px Manrope, sans-serif;
+    letter-spacing: 2.4px;
+    stroke-width: .8;
 }
 
 .auth-switch {
@@ -1292,6 +1325,12 @@ footer img {
     margin: 0;
     color: var(--muted);
     font-size: 11px;
+}
+
+.admin-content-author {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
 }
 
 .phase-details {
@@ -1831,11 +1870,10 @@ footer img {
     margin-bottom: 28px;
 }
 
-.event-editor-heading img {
-    width: 58px;
-    height: 58px;
-    object-fit: contain;
-    border-radius: 12px;
+.event-editor-heading .event-editor-logo {
+    width: 68px;
+    height: 44px;
+    flex: none;
 }
 
 .event-editor-heading h2 {
@@ -1883,9 +1921,9 @@ footer img {
         height: 72px;
     }
 
-    .brand img {
-        width: 48px;
-        height: 48px;
+    .brand .brand-logo-svg {
+        width: 68px;
+        height: 47px;
     }
 
     .hero {
@@ -3262,6 +3300,13 @@ footer img {
     border-top: 1px solid var(--line);
 }
 
+.commission-member-identity {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+}
+
 .commission-list {
     display: grid;
     gap: 24px;
@@ -3810,9 +3855,17 @@ body.splash-open {
         linear-gradient(135deg, rgba(4, 35, 28, .58), rgba(6, 64, 47, .38) 54%, rgba(4, 35, 28, .62)),
         url('../images/splash-mousole.jpeg') center 52% / cover no-repeat;
     cursor: pointer;
-    opacity: 1;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
     touch-action: manipulation;
     transition: opacity .55s ease, visibility .55s ease;
+}
+
+.splash-screen.is-active {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .splash-screen[hidden] {
@@ -4389,5 +4442,71 @@ body.splash-open {
     .form-row {
         grid-template-columns: minmax(0, 1fr);
         gap: 0;
+    }
+}
+
+@media (min-width: 801px) and (max-height: 850px) {
+    .login-wrap.member-login-wrap {
+        min-height: calc(100vh - 124px);
+        padding: 8px 20px;
+    }
+
+    .member-login-wrap .login-card {
+        padding: 16px 32px;
+    }
+
+    .member-login-wrap .login-logo {
+        width: 110px;
+        height: 49px;
+        margin-bottom: 10px;
+    }
+
+    .member-login-wrap .auth-switch {
+        margin-bottom: 10px;
+    }
+
+    .member-login-wrap .auth-switch a {
+        padding-top: 7px;
+        padding-bottom: 7px;
+    }
+
+    .member-login-wrap .login-card h1 {
+        margin: 4px 0;
+        font-size: 24px;
+        line-height: 1.15;
+    }
+
+    .member-login-wrap .login-card > p:not(.admin-access-link) {
+        margin: 6px 0 8px;
+        line-height: 1.4;
+    }
+
+    .member-login-wrap .login-card label {
+        gap: 4px;
+        margin-bottom: 6px;
+    }
+
+    .member-login-wrap .login-card input {
+        min-height: 40px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    .member-login-wrap .phone-field {
+        min-height: 42px;
+    }
+
+    .member-login-wrap .login-card .button {
+        min-height: 42px;
+    }
+
+    .member-login-wrap .login-card > small {
+        margin-top: 8px;
+        line-height: 1.4;
+    }
+
+    .member-login-wrap .login-card .admin-access-link {
+        margin-top: 8px;
+        padding-top: 6px;
     }
 }

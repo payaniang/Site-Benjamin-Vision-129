@@ -218,9 +218,9 @@ class MemberAuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->session()->forget('member_id');
+        $request->session()->forget(['member_id', 'success', 'membership_notice']);
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->route('home')->with('skip_splash', true);
     }
 }

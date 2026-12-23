@@ -26,12 +26,21 @@ class ExampleTest extends TestCase
         $this->get('/')->assertOk();
     }
 
-    public function test_splash_url_displays_the_splash_with_a_30_second_countdown(): void
+    public function test_splash_url_displays_the_splash_without_bypassing_first_visit_behavior(): void
     {
         $this->get('/splash')
             ->assertOk()
             ->assertSee('data-splash-screen', false)
+            ->assertDontSee('data-splash-always', false)
             ->assertSee('data-splash-countdown>30</strong>', false);
+    }
+
+    public function test_member_registration_uses_outlined_svg_brand_logos(): void
+    {
+        $this->get('/espace-membre/inscription')
+            ->assertOk()
+            ->assertSee('brand-logo-svg', false)
+            ->assertDontSee('assets/images/logo.png');
     }
 
     public function test_commissions_are_not_listed_on_the_homepage(): void
@@ -71,6 +80,7 @@ class ExampleTest extends TestCase
             ->assertSee('Rejoindre l’association')
             ->assertSee('class="ticker-track"', false)
             ->assertSee('data-splash-screen', false)
+            ->assertDontSee('data-splash-always', false)
             ->assertSee('aria-label="Logo Vision 129 en tracé animé"', false)
             ->assertSee('Vivre notre foi')
             ->assertSee('Servir ensemble')
@@ -446,8 +456,23 @@ class ExampleTest extends TestCase
 
         $this->get(route('home'))
             ->assertOk()
+            ->assertSee('Publication mise en ligne.')
+            ->assertDontSee('data-splash-screen', false)
+            ->assertDontSee('Publié par : '.$admin->name)
             ->assertSee('Actualité depuis formulaire')
             ->assertSee('Contenu publié');
+
+        $this->get(route('admin.posts.index'))
+            ->assertOk()
+            ->assertSee('Publié par : '.$admin->name);
+
+        $this->post(route('admin.logout'))
+            ->assertRedirect(route('home'));
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('aria-label="Liens visiteurs"', false)
+            ->assertDontSee('Publication mise en ligne.')
+            ->assertDontSee('data-splash-screen', false);
     }
 
     public function test_homepage_displays_publication_title_above_its_media(): void
@@ -603,13 +628,13 @@ class ExampleTest extends TestCase
 
     public function test_initial_administrator_command_uses_a_secret_hashed_password_and_only_runs_once(): void
     {
-        $password = 'Very-Secure-Admin-Password-129';
+        $password = 'Admin123';
 
         $this->artisan('admin:create-first', [
             'name' => 'First Administrator',
             'email' => 'first-admin@example.test',
         ])
-            ->expectsQuestion('Choisissez un mot de passe admin de 16 caractères minimum', $password)
+            ->expectsQuestion('Choisissez un mot de passe admin de 8 caractères minimum', $password)
             ->expectsQuestion('Confirmez le mot de passe', $password)
             ->expectsOutput('Le premier compte administrateur a été créé.')
             ->assertExitCode(0);
@@ -625,6 +650,54 @@ class ExampleTest extends TestCase
         ])
             ->expectsOutput('Un administrateur existe déjà. Utilisez l’espace d’administration pour en ajouter un autre.')
             ->assertExitCode(1);
+    }
+
+    public function test_administrator_password_reset_command_updates_only_the_selected_admin_password(): void
+    {
+        $administrator = User::factory()->create([
+            'email' => 'first-admin@example.test',
+            'password' => 'OldAdminPassword123',
+            'is_admin' => true,
+        ]);
+        $password = 'Reset123';
+
+        $this->artisan('admin:reset-password', ['email' => ' FIRST-ADMIN@example.test '])
+            ->expectsQuestion('Choisissez un mot de passe admin de 8 caractères minimum', $password)
+            ->expectsQuestion('Confirmez le mot de passe', $password)
+            ->expectsOutput('Le mot de passe administrateur a été réinitialisé.')
+            ->assertExitCode(0);
+
+        $administrator->refresh();
+        $this->assertTrue(Hash::check($password, $administrator->password));
+        $this->assertFalse(Hash::check('OldAdminPassword123', $administrator->password));
+        $this->assertTrue($administrator->is_admin);
+    }
+
+    public function test_administrator_password_reset_command_rejects_non_admins_and_mismatched_passwords(): void
+    {
+        User::factory()->create([
+            'email' => 'member@example.test',
+            'password' => 'OriginalMemberPassword123',
+            'is_admin' => false,
+        ]);
+
+        $this->artisan('admin:reset-password', ['email' => 'member@example.test'])
+            ->expectsOutput('Aucun administrateur ne correspond à cette adresse e-mail.')
+            ->assertExitCode(1);
+
+        $administrator = User::factory()->create([
+            'email' => 'admin@example.test',
+            'password' => 'OriginalAdminPassword123',
+            'is_admin' => true,
+        ]);
+
+        $this->artisan('admin:reset-password', ['email' => 'admin@example.test'])
+            ->expectsQuestion('Choisissez un mot de passe admin de 8 caractères minimum', 'NewPass123')
+            ->expectsQuestion('Confirmez le mot de passe', 'WrongPass123')
+            ->expectsOutput('Le mot de passe doit contenir au moins 8 caractères et les deux saisies doivent correspondre.')
+            ->assertExitCode(1);
+
+        $this->assertTrue(Hash::check('OriginalAdminPassword123', $administrator->fresh()->password));
     }
 
     public function test_administrator_can_edit_their_own_profile_and_password(): void
@@ -909,9 +982,18 @@ class ExampleTest extends TestCase
             'title' => 'Assemblée de test',
             'starts_at' => now()->addDays(8)->format('Y-m-d\TH:i'),
             'location' => 'Dakar',
-        ])->assertRedirect(route('events'));
+        ])->assertRedirect(route('home'));
 
         $event = Event::where('title', 'Assemblée de test')->firstOrFail();
+        $this->assertSame($admin->id, $event->created_by);
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Événement ajouté et publié.')
+            ->assertDontSee('data-splash-screen', false)
+            ->assertDontSee('Publié par : '.$admin->name);
+        $this->get(route('admin.events.index'))
+            ->assertOk()
+            ->assertSee('Publié par : '.$admin->name);
 
         $this->get(route('events'))->assertOk()->assertSee('Assemblée de test')->assertSee('Dakar');
 
@@ -929,6 +1011,35 @@ class ExampleTest extends TestCase
 
         $this->delete(route('admin.event.delete', $event))->assertRedirect();
         $this->assertDatabaseMissing('events', ['id' => $event->id]);
+    }
+
+    public function test_commission_members_show_their_photo_and_unassigned_members_are_called_simple_members(): void
+    {
+        $commission = Commission::create(['name' => 'Commission de test']);
+        Member::create([
+            'first_name' => 'Paya',
+            'last_name' => 'Laye',
+            'phone' => '789184034',
+            'commission_id' => $commission->id,
+            'profile_photo_path' => 'profile-photos/paya.png',
+        ]);
+        Member::create([
+            'first_name' => 'Baba',
+            'last_name' => 'Ba',
+            'phone' => '778413855',
+        ]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->get(route('admin.commissions.index'))
+            ->assertOk()
+            ->assertSee('Commission de test')
+            ->assertSee('profile-photos/paya.png', false)
+            ->assertSee('Paya Laye');
+
+        $this->get(route('admin.members.index'))
+            ->assertOk()
+            ->assertSee('Membre simple')
+            ->assertDontSee('Sans commission');
     }
 
     public function test_event_phase_sections_stay_open_and_support_multiple_public_media(): void
@@ -1074,7 +1185,7 @@ class ExampleTest extends TestCase
             'location' => 'Dakar',
             'media_url' => 'https://example.test/infos',
             'media' => UploadedFile::fake()->image('affiche.png'),
-        ])->assertRedirect(route('events'));
+        ])->assertRedirect(route('home'));
 
         $event = Event::where('title', 'Événement avec affiche')->firstOrFail();
         $this->assertSame('image', $event->media_type);
@@ -1108,7 +1219,7 @@ class ExampleTest extends TestCase
             'starts_at' => $eventDate,
             'location' => 'Dakar',
             'media' => UploadedFile::fake()->create('presentation.mp4', 100, 'video/mp4'),
-        ])->assertRedirect(route('events'));
+        ])->assertRedirect(route('home'));
 
         $video = Event::where('title', 'Événement vidéo')->firstOrFail();
         $this->assertSame('video', $video->media_type);
@@ -1123,7 +1234,7 @@ class ExampleTest extends TestCase
             'starts_at' => $eventDate,
             'location' => 'Dakar',
             'media' => UploadedFile::fake()->create('programme.pdf', 100, 'application/pdf'),
-        ])->assertRedirect(route('events'));
+        ])->assertRedirect(route('home'));
 
         $document = Event::where('title', 'Événement document')->firstOrFail();
         $this->assertSame('file', $document->media_type);
@@ -1133,6 +1244,83 @@ class ExampleTest extends TestCase
         $this->get(route('events.show', $document))
             ->assertSee('programme.pdf')
             ->assertSee('Ouvrir ou télécharger le fichier');
+    }
+
+    public function test_admin_can_upload_event_media_directly_to_blob_and_save_the_signed_path(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get(route('admin.event.create'))
+            ->assertOk()
+            ->assertSee('data-event-media-upload', false)
+            ->assertSee(route('admin.event.media-upload-token'), false);
+
+        $tokenResponse = $this->postJson(route('admin.event.media-upload-token'), [
+            'name' => 'affiche.png',
+            'size' => 1024,
+        ])->assertOk();
+        $upload = $tokenResponse->json();
+
+        $this->assertMatchesRegularExpression('#^events/[0-9a-f-]+\.png$#', $upload['pathname']);
+        $this->assertSame('image/png', $upload['content_type']);
+
+        preg_match('/^vercel_blob_client_publicstore_(.+)$/', $upload['client_token'], $matches);
+        $decodedToken = base64_decode($matches[1] ?? '', true);
+        $this->assertIsString($decodedToken);
+        [$signature, $payload] = explode('.', $decodedToken, 2);
+        $this->assertSame(hash_hmac('sha256', $payload, 'vercel_blob_rw_publicstore_testtoken'), $signature);
+        $constraints = json_decode(base64_decode($payload, true), true);
+        $this->assertSame($upload['pathname'], $constraints['pathname']);
+        $this->assertSame(['image/png'], $constraints['allowedContentTypes']);
+        $this->assertSame(35840 * 1024, $constraints['maximumSizeInBytes']);
+
+        $this->post(route('admin.event.store'), [
+            'title' => 'Événement avec envoi direct',
+            'starts_at' => now()->addDays(6)->format('Y-m-d\TH:i'),
+            'location' => 'Dakar',
+            'uploaded_media_path' => $upload['pathname'],
+            'uploaded_media_name' => $upload['name'],
+            'uploaded_media_signature' => $upload['signature'],
+        ])->assertRedirect(route('home'));
+
+        $event = Event::where('title', 'Événement avec envoi direct')->firstOrFail();
+        $this->assertSame($upload['pathname'], $event->media_path);
+        $this->assertSame('affiche.png', $event->media_name);
+        $this->assertSame('image', $event->media_type);
+
+        $this->post(route('admin.event.store'), [
+            'title' => 'Événement avec fichier non vérifié',
+            'starts_at' => now()->addDays(6)->format('Y-m-d\TH:i'),
+            'location' => 'Dakar',
+            'uploaded_media_path' => 'events/not-authorized.png',
+            'uploaded_media_name' => 'fake.png',
+            'uploaded_media_signature' => str_repeat('0', 64),
+        ])->assertSessionHasErrors('media');
+        $this->assertDatabaseMissing('events', ['title' => 'Événement avec fichier non vérifié']);
+    }
+
+    public function test_event_media_upload_tokens_are_admin_only_and_limited_to_35_mib(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $this->actingAs(User::factory()->create(['is_admin' => false]))
+            ->postJson(route('admin.event.media-upload-token'), [
+                'name' => 'affiche.png',
+                'size' => 1024,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson(route('admin.event.media-upload-token'), [
+                'name' => 'affiche.png',
+                'size' => (35840 * 1024) + 1,
+            ])
+            ->assertUnprocessable();
     }
 
     public function test_accepting_a_membership_application_adds_the_person_to_the_private_member_list(): void
@@ -1326,6 +1514,10 @@ class ExampleTest extends TestCase
             ->assertSee('name="profile_photo"', false);
 
         $this->post(route('member.logout'))->assertRedirect(route('home'));
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('aria-label="Liens visiteurs"', false)
+            ->assertDontSee('data-splash-screen', false);
 
         $administrator = User::factory()->create([
             'is_admin' => true,

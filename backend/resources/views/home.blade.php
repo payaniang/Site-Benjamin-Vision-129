@@ -3,6 +3,7 @@
 @section('title', 'Benjamin Vision 129 — Accueil')
 
 @section('content')
+    @unless(session('skip_splash'))
     <div class="splash-screen" data-splash-screen role="dialog" aria-modal="true" aria-labelledby="splash-title" tabindex="-1">
         <div class="splash-screen-content">
             <p class="splash-brand">BENJAMIN <strong>VISION 129</strong></p>
@@ -40,6 +41,7 @@
             <p class="splash-hint">Touchez l’écran pour continuer</p>
         </div>
     </div>
+    @endunless
 
     @php($isAdministrator = auth()->check() && auth()->user()->is_admin)
     @php($isMember = session()->has('member_id'))

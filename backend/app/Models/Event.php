@@ -1,6 +1,9 @@
 <?php
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class Event extends Model
 {
     protected $fillable = [
@@ -45,5 +48,10 @@ class Event extends Model
     {
         return $this->hasMany(EventPhase::class)
             ->orderByRaw("CASE phase WHEN 'avant' THEN 1 WHEN 'pendant' THEN 2 WHEN 'apres' THEN 3 ELSE 4 END");
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 }

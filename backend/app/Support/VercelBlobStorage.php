@@ -26,6 +26,39 @@ class VercelBlobStorage
             : $file->store($directory, 'public');
     }
 
+    public function createClientUploadToken(
+        string $pathname,
+        array $allowedContentTypes,
+        int $maximumSizeInBytes
+    ): ?array {
+        $token = $this->token('public');
+
+        if (! $token) {
+            return null;
+        }
+
+        if (! preg_match('#^events/[A-Za-z0-9-]+\.[A-Za-z0-9]+$#D', $pathname)
+            || $allowedContentTypes === []
+            || $maximumSizeInBytes < 1) {
+            throw new RuntimeException('Invalid Vercel Blob client upload constraints.');
+        }
+
+        $storeId = $this->storeId($token);
+        $payload = base64_encode(json_encode([
+            'pathname' => $pathname,
+            'allowedContentTypes' => array_values($allowedContentTypes),
+            'maximumSizeInBytes' => $maximumSizeInBytes,
+            'validUntil' => (int) floor(microtime(true) * 1000) + 30000,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $signature = hash_hmac('sha256', $payload, $token);
+
+        return [
+            'client_token' => 'vercel_blob_client_'.$storeId.'_'.base64_encode($signature.'.'.$payload),
+            'pathname' => $pathname,
+            'store_id' => $storeId,
+        ];
+    }
+
     public function storePrivate(UploadedFile $file, string $directory): ?string
     {
         $token = $this->token('private');

@@ -18,7 +18,7 @@
                 <div class="member-identity">
                     <h2>{{ $member->first_name }} {{ $member->last_name }}</h2>
                     <span>Identifiant : @include('partials.admin-whatsapp-link', ['phone' => $member->phone, 'displayPhone' => '+221 '.$member->phone, 'label' => $member->first_name.' '.$member->last_name]) · {{ $member->city ?: 'Ville non renseignée' }}</span>
-                    <small>{{ $member->commission?->name ?? 'Sans commission' }} · {{ $member->age ? $member->age.' ans' : 'Âge non renseigné' }}</small>
+                    <small>{{ $member->commission?->name ?? 'Membre simple' }} · {{ $member->age ? $member->age.' ans' : 'Âge non renseigné' }}</small>
                 </div>
                 <span class="member-access {{ $member->password ? 'access-enabled' : 'access-disabled' }}">
                     {{ $member->password ? ($member->must_change_password ? 'Mot de passe à changer' : 'Compte actif') : 'Inscription membre à faire' }}

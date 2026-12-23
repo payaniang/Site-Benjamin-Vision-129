@@ -70,6 +70,9 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::get('/suivis/{followUp}/ouvrir', [AdminController::class, 'viewFollowUpAttachment'])->name('followups.view');
     Route::get('/suivis/{followUp}/fichier', [AdminController::class, 'downloadFollowUpAttachment'])->name('followups.download');
     Route::get('/evenements/creer', [AdminController::class, 'createEvent'])->name('event.create');
+    Route::post('/evenements/media-upload-token', [AdminController::class, 'createEventMediaUploadToken'])
+        ->middleware('throttle:30,1')
+        ->name('event.media-upload-token');
     Route::post('/evenements', [AdminController::class, 'storeEvent'])->name('event.store');
     Route::get('/evenements/{event}/modifier', [AdminController::class, 'editEvent'])->name('event.edit');
     Route::put('/evenements/{event}', [AdminController::class, 'updateEvent'])->name('event.update');

@@ -15,7 +15,7 @@
         <form class="event-editor" method="post" action="{{ route('admin.users.store') }}">
             @csrf
             <div class="event-editor-heading">
-                <img src="{{ asset('assets/images/logo.png') }}" alt="">
+                @include('partials.brand-logo-svg', ['class' => 'event-editor-logo'])
                 <div><span class="eyebrow">Nouveau compte</span><h2>Identifiants de connexion</h2></div>
             </div>
             <label>Nom complet
