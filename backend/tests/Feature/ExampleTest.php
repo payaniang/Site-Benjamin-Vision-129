@@ -1933,6 +1933,7 @@ class ExampleTest extends TestCase
 
         $this->get(route('publications'))
             ->assertOk()
+            ->assertSee('data-lazy-src=', false)
             ->assertSee('loading="lazy" decoding="async"', false)
             ->assertSee('preload="none"', false);
     }

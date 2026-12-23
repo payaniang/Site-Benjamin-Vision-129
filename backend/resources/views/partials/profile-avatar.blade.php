@@ -9,11 +9,13 @@
         ->implode('');
 @endphp
 @if($photoPath)
+    @php($photoUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath))
     <button class="profile-avatar {{ $sizeClass }} profile-avatar-trigger" type="button"
-        data-profile-photo="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}"
+        data-profile-photo="{{ $photoUrl }}"
         data-profile-name="{{ $profileName }}"
         aria-label="Agrandir la photo de profil de {{ $profileName }}">
-        <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($photoPath) }}" alt="" loading="lazy" decoding="async">
+        <img data-lazy-src="{{ $photoUrl }}" alt="" loading="lazy" decoding="async">
+        <noscript><img src="{{ $photoUrl }}" alt=""></noscript>
     </button>
 @else
     <span class="profile-avatar {{ $sizeClass }}" role="img" aria-label="{{ $profileName ? 'Photo de profil de '.$profileName : 'Photo de profil' }}">

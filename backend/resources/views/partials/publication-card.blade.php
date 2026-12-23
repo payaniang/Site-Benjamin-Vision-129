@@ -15,7 +15,9 @@
                     Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                 </video>
             @else
-                <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path))
+                <img class="publication-image" data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                <noscript><img class="publication-image" src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
             @endif
         </div>
     @endif
@@ -24,7 +26,9 @@
             @foreach($post->media as $image)
                 <div class="publication-gallery-item">
                     <div class="publication-media">
-                        <img class="publication-image" src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                        @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path))
+                        <img class="publication-image" data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                        <noscript><img class="publication-image" src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
                     </div>
                     @if($showDownload ?? false)
                         <div class="publication-actions">

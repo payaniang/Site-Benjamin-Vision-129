@@ -3147,6 +3147,10 @@ footer img {
     background: #10251f;
 }
 
+img[data-lazy-src] {
+    visibility: hidden;
+}
+
 .publication-video,
 .publication-image {
     display: block;

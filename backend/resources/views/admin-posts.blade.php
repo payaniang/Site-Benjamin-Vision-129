@@ -26,14 +26,18 @@
                                 Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                             </video>
                         @else
-                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                            @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path))
+                            <img data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                            <noscript><img src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
                         @endif
                     </div>
                 @endif
                 @if($post->media->isNotEmpty())
                     <div class="admin-post-media">
                         @foreach($post->media as $image)
-                            <img src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path) }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                            @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path))
+                            <img data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                            <noscript><img src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
                         @endforeach
                     </div>
                 @endif

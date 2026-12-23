@@ -1,3 +1,27 @@
+const deferredImages = [...document.querySelectorAll('img[data-lazy-src]')];
+
+if ('IntersectionObserver' in window) {
+    const imageObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) {
+                return;
+            }
+
+            const image = entry.target;
+            image.src = image.dataset.lazySrc;
+            image.removeAttribute('data-lazy-src');
+            observer.unobserve(image);
+        });
+    }, { rootMargin: '500px 0px' });
+
+    deferredImages.forEach((image) => imageObserver.observe(image));
+} else {
+    deferredImages.forEach((image) => {
+        image.src = image.dataset.lazySrc;
+        image.removeAttribute('data-lazy-src');
+    });
+}
+
 document.querySelectorAll('.countdown').forEach((element) => {
     const target = new Date(element.dataset.date).getTime();
     const dakarDate = new Intl.DateTimeFormat('en-CA', {
