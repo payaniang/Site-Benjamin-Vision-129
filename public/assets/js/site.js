@@ -270,39 +270,56 @@ const uploadToVercelBlob = (upload, file, onProgress) => new Promise((resolve, r
 });
 
 document.querySelectorAll('[data-publication-upload]').forEach((form) => {
-    const fileInput = form.querySelector('[data-publication-images]');
+    const mediaInput = form.querySelector('[data-publication-media]');
+    const imageInput = form.querySelector('[data-publication-images]');
     const status = form.querySelector('[data-publication-upload-status]');
     const submitButton = form.querySelector('[data-publication-submit]');
     const uploadedImagesInput = form.querySelector('[name="uploaded_images"]');
+    const uploadedMediaPathInput = form.querySelector('[name="uploaded_media_path"]');
+    const uploadedMediaNameInput = form.querySelector('[name="uploaded_media_name"]');
+    const uploadedMediaSignatureInput = form.querySelector('[name="uploaded_media_signature"]');
 
-    fileInput.addEventListener('change', () => {
+    const clearUploadedMedia = () => {
+        uploadedMediaPathInput.value = '';
+        uploadedMediaNameInput.value = '';
+        uploadedMediaSignatureInput.value = '';
+    };
+
+    mediaInput.addEventListener('change', () => {
+        clearUploadedMedia();
+        status.textContent = '';
+    });
+    imageInput.addEventListener('change', () => {
         status.textContent = '';
     });
 
     form.addEventListener('submit', async (event) => {
-        const files = Array.from(fileInput.files);
-        if (!files.length) {
+        const mediaFile = mediaInput.files[0];
+        const images = Array.from(imageInput.files);
+        if (!mediaFile && !images.length) {
             return;
         }
 
         event.preventDefault();
-        const oversizedFile = files.find((file) => file.size > 35 * 1024 * 1024);
+        const oversizedFile = mediaFile && mediaFile.size > 50 * 1024 * 1024
+            ? mediaFile
+            : images.find((file) => file.size > 35 * 1024 * 1024);
         if (oversizedFile) {
-            status.textContent = `${oversizedFile.name} dépasse la limite de 35 Mo.`;
+            const limit = oversizedFile === mediaFile ? '50' : '35';
+            status.textContent = `${oversizedFile.name} dépasse la limite de ${limit} Mo.`;
             return;
         }
 
         submitButton.disabled = true;
-        fileInput.disabled = true;
+        mediaInput.disabled = true;
+        imageInput.disabled = true;
         status.textContent = 'Préparation de l’envoi…';
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
             const uploadedImages = JSON.parse(uploadedImagesInput.value || '[]');
 
-            for (let index = 0; index < files.length; index += 1) {
-                const file = files[index];
-                status.textContent = `Préparation de l’image ${index + 1}/${files.length}…`;
+            const prepareUpload = async (file) => {
                 const tokenResponse = await fetch(form.dataset.uploadTokenUrl, {
                     method: 'POST',
                     headers: {
@@ -317,18 +334,54 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
 
                 if (!tokenResponse.ok) {
                     if (tokenResponse.status === 503) {
-                        fileInput.disabled = false;
-                        status.textContent = 'Envoi des images via le formulaire…';
-                        HTMLFormElement.prototype.submit.call(form);
-                        return;
+                        return null;
                     }
 
                     const validationMessage = Object.values(upload.errors || {}).flat()[0];
                     throw new Error(validationMessage || upload.message || 'Impossible de préparer une image.');
                 }
 
+                return upload;
+            };
+            const submitUsingFormUpload = () => {
+                mediaInput.disabled = false;
+                imageInput.disabled = false;
+                status.textContent = 'Envoi des fichiers via le formulaire…';
+                HTMLFormElement.prototype.submit.call(form);
+            };
+
+            if (mediaFile) {
+                status.textContent = 'Préparation du média…';
+                const upload = await prepareUpload(mediaFile);
+                if (!upload) {
+                    submitUsingFormUpload();
+                    return;
+                }
+
+                await uploadToVercelBlob(upload, mediaFile, (percent) => {
+                    status.textContent = `Envoi du média… ${percent} %`;
+                });
+                uploadedMediaPathInput.value = upload.pathname;
+                uploadedMediaNameInput.value = upload.name;
+                uploadedMediaSignatureInput.value = upload.signature;
+                mediaInput.value = '';
+            }
+
+            for (let index = 0; index < images.length; index += 1) {
+                const file = images[index];
+                status.textContent = `Préparation de l’image ${index + 1}/${images.length}…`;
+                const upload = await prepareUpload(file);
+                if (!upload) {
+                    if (index === 0) {
+                        submitUsingFormUpload();
+                        return;
+                    }
+
+                    throw new Error('Le stockage des images est temporairement indisponible. Réessayez.');
+                }
+
                 await uploadToVercelBlob(upload, file, (percent) => {
-                    status.textContent = `Envoi de l’image ${index + 1}/${files.length}… ${percent} %`;
+                    status.textContent = `Envoi de l’image ${index + 1}/${images.length}… ${percent} %`;
                 });
                 uploadedImages.push({
                     pathname: upload.pathname,
@@ -338,14 +391,17 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
             }
 
             uploadedImagesInput.value = JSON.stringify(uploadedImages);
-            fileInput.value = '';
-            status.textContent = 'Images envoyées. Enregistrement de la publication…';
+            imageInput.value = '';
+            mediaInput.disabled = false;
+            imageInput.disabled = false;
+            status.textContent = 'Fichiers envoyés. Enregistrement de la publication…';
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
             console.error(error);
             status.textContent = error.message || 'L’envoi des images a échoué. Réessayez.';
             submitButton.disabled = false;
-            fileInput.disabled = false;
+            mediaInput.disabled = false;
+            imageInput.disabled = false;
         }
     });
 });

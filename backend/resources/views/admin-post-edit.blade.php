@@ -14,6 +14,9 @@
                 @csrf
                 @method('put')
                 <input type="hidden" name="uploaded_images" value="{{ old('uploaded_images', '[]') }}">
+                <input type="hidden" name="uploaded_media_path" value="{{ old('uploaded_media_path') }}">
+                <input type="hidden" name="uploaded_media_name" value="{{ old('uploaded_media_name') }}">
+                <input type="hidden" name="uploaded_media_signature" value="{{ old('uploaded_media_signature') }}">
                 <label>Titre<input name="title" required maxlength="180" value="{{ old('title', $post->title) }}"></label>
                 <label>Texte<textarea name="body" rows="5">{{ old('body', $post->body) }}</textarea></label>
                 <div class="form-row">
@@ -25,7 +28,8 @@
                         </select>
                     </label>
                     <label>Remplacer le média
-                        <input type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime">
+                        <input type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" data-publication-media>
+                        <span class="optional">50 Mo maximum. La vidéo est envoyée directement vers le stockage en ligne.</span>
                     </label>
                 </div>
                 <label>Ajouter plusieurs images <span class="optional">(facultatif)</span>

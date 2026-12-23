@@ -618,6 +618,52 @@ class ExampleTest extends TestCase
         $this->assertDatabaseMissing('posts', ['title' => 'Publication avec image non vérifiée']);
     }
 
+    public function test_admin_can_upload_publication_video_directly_to_blob(): void
+    {
+        config([
+            'services.vercel_blob.required' => true,
+            'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
+        ]);
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->get(route('admin.post.create'))
+            ->assertOk()
+            ->assertSee('data-publication-media', false)
+            ->assertSee('uploaded_media_signature', false);
+
+        $upload = $this->postJson(route('admin.post.media-upload-token'), [
+            'name' => 'temoignage.mp4',
+            'size' => 40 * 1024 * 1024,
+        ])->assertOk()->json();
+
+        $this->assertMatchesRegularExpression('#^publications/[0-9a-f-]+\.mp4$#', $upload['pathname']);
+        $this->assertSame('video/mp4', $upload['content_type']);
+
+        $this->post(route('admin.publish'), [
+            'title' => 'Vidéo publiée directement',
+            'type' => 'video',
+            'uploaded_media_path' => $upload['pathname'],
+            'uploaded_media_name' => $upload['name'],
+            'uploaded_media_signature' => $upload['signature'],
+        ])->assertRedirect(route('home'));
+
+        $post = Post::where('title', 'Vidéo publiée directement')->firstOrFail();
+        $this->assertSame($upload['pathname'], $post->media_path);
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('class="publication-video"', false)
+            ->assertSee(app(\App\Support\VercelBlobStorage::class)->publicUrl($upload['pathname']), false);
+
+        $this->post(route('admin.publish'), [
+            'title' => 'Vidéo non vérifiée',
+            'type' => 'video',
+            'uploaded_media_path' => $upload['pathname'],
+            'uploaded_media_name' => $upload['name'],
+            'uploaded_media_signature' => str_repeat('0', 64),
+        ])->assertSessionHasErrors('media');
+        $this->assertDatabaseMissing('posts', ['title' => 'Vidéo non vérifiée']);
+    }
+
     public function test_admin_can_add_multiple_images_from_the_local_upload_form_and_remove_them_with_the_post(): void
     {
         Storage::fake('public');

@@ -27,13 +27,16 @@ class AdminController extends Controller
 {
     private const MAX_EVENT_MEDIA_SIZE = 35840 * 1024;
 
-    private const MAX_PUBLICATION_IMAGE_SIZE = 35 * 1024 * 1024;
+    private const MAX_PUBLICATION_MEDIA_SIZE = 51200 * 1024;
 
-    private const PUBLICATION_IMAGE_CONTENT_TYPES = [
+    private const PUBLICATION_MEDIA_CONTENT_TYPES = [
         'jpg' => 'image/jpeg',
         'jpeg' => 'image/jpeg',
         'png' => 'image/png',
         'webp' => 'image/webp',
+        'mp4' => 'video/mp4',
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
     ];
 
     private const EVENT_MEDIA_CONTENT_TYPES = [
@@ -273,15 +276,15 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'size' => 'required|integer|min:1|max:'.self::MAX_PUBLICATION_IMAGE_SIZE,
+            'size' => 'required|integer|min:1|max:'.self::MAX_PUBLICATION_MEDIA_SIZE,
         ]);
         $name = basename(str_replace('\\', '/', $data['name']));
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        $contentType = self::PUBLICATION_IMAGE_CONTENT_TYPES[$extension] ?? null;
+        $contentType = self::PUBLICATION_MEDIA_CONTENT_TYPES[$extension] ?? null;
 
         if (! $contentType) {
             throw ValidationException::withMessages([
-                'name' => 'Seules les images JPG, PNG et WebP peuvent être ajoutées.',
+                'name' => 'Ce format de fichier ne peut pas être envoyé.',
             ]);
         }
 
@@ -289,7 +292,7 @@ class AdminController extends Controller
         $upload = $this->blobStorage->createClientUploadToken(
             $pathname,
             [$contentType],
-            self::MAX_PUBLICATION_IMAGE_SIZE
+            self::MAX_PUBLICATION_MEDIA_SIZE
         );
 
         if (! $upload) {
@@ -318,24 +321,37 @@ class AdminController extends Controller
             'images' => 'nullable|array',
             'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
             'uploaded_images' => 'nullable|string|max:50000|json',
+            'uploaded_media_path' => 'nullable|string|max:255',
+            'uploaded_media_name' => 'nullable|string|max:255',
+            'uploaded_media_signature' => 'nullable|string|size:64',
             'remove_media' => 'nullable|boolean',
         ]);
         $uploadedImages = $this->validatedUploadedPublicationImages($data['uploaded_images'] ?? null);
+        $uploadedMedia = $this->validatedUploadedPublicationMedia($request);
 
         $oldMediaPath = $post->media_path;
         $media = $request->file('media');
-        $newMediaPath = $media ? $this->blobStorage->storePublic($media, 'publications') : null;
-        if ($media && ! $newMediaPath) {
-            throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+        if ($uploadedMedia && $media) {
+            throw ValidationException::withMessages([
+                'media' => 'Veuillez sélectionner le média à remplacer à nouveau.',
+            ]);
+        }
+
+        $newMediaPath = $uploadedMedia['file_path'] ?? null;
+        if ($media) {
+            $storedPath = $this->blobStorage->storePublic($media, 'publications');
+            if (! $storedPath) {
+                throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+            }
+
+            $newMediaPath = 'storage/'.$storedPath;
         }
 
         $post->fill([
             'title' => $data['title'],
             'body' => $data['body'] ?? null,
             'type' => $data['type'],
-            'media_path' => $newMediaPath
-                ? 'storage/'.$newMediaPath
-                : ($request->boolean('remove_media') ? null : $post->media_path),
+            'media_path' => $newMediaPath ?: ($request->boolean('remove_media') ? null : $post->media_path),
         ])->save();
         $this->appendPostImages($post, $uploadedImages, $request->file('images', []));
 
@@ -381,20 +397,35 @@ class AdminController extends Controller
             'images' => 'nullable|array',
             'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
             'uploaded_images' => 'nullable|string|max:50000|json',
+            'uploaded_media_path' => 'nullable|string|max:255',
+            'uploaded_media_name' => 'nullable|string|max:255',
+            'uploaded_media_signature' => 'nullable|string|size:64',
         ]);
         $uploadedImages = $this->validatedUploadedPublicationImages($data['uploaded_images'] ?? null);
+        $uploadedMedia = $this->validatedUploadedPublicationMedia($request);
 
         $media = $request->file('media');
-        $path = $media ? $this->blobStorage->storePublic($media, 'publications') : null;
-        if ($media && ! $path) {
-            throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+        if ($uploadedMedia && $media) {
+            throw ValidationException::withMessages([
+                'media' => 'Veuillez sélectionner le média à publier à nouveau.',
+            ]);
+        }
+
+        $path = $uploadedMedia['file_path'] ?? null;
+        if ($media) {
+            $storedPath = $this->blobStorage->storePublic($media, 'publications');
+            if (! $storedPath) {
+                throw new RuntimeException('Le fichier de la publication n’a pas pu être enregistré.');
+            }
+
+            $path = 'storage/'.$storedPath;
         }
 
         $post = Post::create([
             'title' => $data['title'],
             'body' => $data['body'] ?? null,
             'type' => $data['type'],
-            'media_path' => $path ? 'storage/'.$path : null,
+            'media_path' => $path,
             'published_at' => now(),
             'created_by' => Auth::id(),
         ]);
@@ -612,7 +643,7 @@ class AdminController extends Controller
                 || $safeName !== $name
                 || ! is_string($signature)
                 || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
-                || ! isset(self::PUBLICATION_IMAGE_CONTENT_TYPES[$extension])
+                || ! isset(self::PUBLICATION_MEDIA_CONTENT_TYPES[$extension])
                 || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
                 throw ValidationException::withMessages([
                     'images' => 'Une image envoyée n’a pas pu être vérifiée. Veuillez la sélectionner à nouveau.',
@@ -626,6 +657,37 @@ class AdminController extends Controller
         }
 
         return $validated;
+    }
+
+    private function validatedUploadedPublicationMedia(Request $request): ?array
+    {
+        $path = $request->input('uploaded_media_path');
+        $name = $request->input('uploaded_media_name');
+        $signature = $request->input('uploaded_media_signature');
+
+        if ($path === null && $name === null && $signature === null) {
+            return null;
+        }
+
+        $extension = is_string($path) ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+        $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
+        if (! is_string($path)
+            || ! preg_match('#^publications/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|mp4|mov|webm)$#D', $path)
+            || ! is_string($name)
+            || $safeName !== $name
+            || ! is_string($signature)
+            || ! preg_match('/^[a-f0-9]{64}$/D', $signature)
+            || ! isset(self::PUBLICATION_MEDIA_CONTENT_TYPES[$extension])
+            || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
+            throw ValidationException::withMessages([
+                'media' => 'Le fichier envoyé n’a pas pu être vérifié. Veuillez le sélectionner à nouveau.',
+            ]);
+        }
+
+        return [
+            'file_path' => $path,
+            'original_name' => $name,
+        ];
     }
 
     private function appendPostImages(Post $post, array $uploadedImages, array $files): void
