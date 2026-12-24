@@ -170,6 +170,6 @@
         <button class="profile-photo-dialog-close" type="button" aria-label="Fermer">×</button>
         <img alt="">
     </dialog>
-    <script src="{{ asset('assets/js/site.js') }}" defer></script>
+    <script src="{{ asset('assets/js/site.js') }}?v={{ filemtime(public_path('assets/js/site.js')) }}" defer></script>
 </body>
 </html>

@@ -22,6 +22,128 @@ if ('IntersectionObserver' in window) {
     });
 }
 
+const videos = [...document.querySelectorAll('video')];
+
+const prepareVideo = (video) => {
+    if (video.dataset.videoPrepared) {
+        return;
+    }
+
+    video.dataset.videoPrepared = 'true';
+    const source = video.querySelector('source[src]');
+
+    if (source) {
+        const mediaUrl = new URL(source.src, document.baseURI);
+
+        if (mediaUrl.hostname.endsWith('.blob.vercel-storage.com')) {
+            video.crossOrigin = 'anonymous';
+        }
+    }
+
+    video.preload = 'auto';
+    video.load();
+};
+
+const createVideoPoster = (video) => {
+    if (video.poster || !video.videoWidth || !video.videoHeight) {
+        return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+
+    if (!context) {
+        return;
+    }
+
+    try {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        video.poster = canvas.toDataURL('image/jpeg', 0.82);
+    } catch (error) {
+        console.warn('Impossible de créer l’aperçu de cette vidéo.', error);
+    }
+};
+
+videos.forEach((video) => {
+    video.addEventListener('loadeddata', () => {
+        createVideoPoster(video);
+
+        if (video.paused && video.poster) {
+            video.preload = 'none';
+            video.load();
+        }
+    }, { once: true });
+    video.addEventListener('click', () => {
+        if (!video.controls || !video.paused) {
+            return;
+        }
+
+        prepareVideo(video);
+        video.play().catch((error) => {
+            if (error.name !== 'AbortError') {
+                console.error('Impossible de démarrer cette vidéo.', error);
+            }
+        });
+    });
+});
+
+if ('IntersectionObserver' in window) {
+    const videoLoadObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) {
+                return;
+            }
+
+            prepareVideo(entry.target);
+            observer.unobserve(entry.target);
+        });
+    }, { rootMargin: '400px 0px' });
+    const videoPlaybackObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.intersectionRatio < 0.2) {
+                entry.target.pause();
+            }
+        });
+    }, { threshold: [0, 0.2] });
+
+    videos.forEach((video) => {
+        videoLoadObserver.observe(video);
+        videoPlaybackObserver.observe(video);
+    });
+} else {
+    videos.forEach(prepareVideo);
+
+    let pauseOutsideVideosFrame = false;
+    const pauseVideosOutsideFrame = () => {
+        if (pauseOutsideVideosFrame) {
+            return;
+        }
+
+        pauseOutsideVideosFrame = true;
+        window.requestAnimationFrame(() => {
+            videos.forEach((video) => {
+                const bounds = video.getBoundingClientRect();
+
+                if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) {
+                    video.pause();
+                }
+            });
+            pauseOutsideVideosFrame = false;
+        });
+    };
+
+    window.addEventListener('scroll', pauseVideosOutsideFrame, { passive: true });
+    window.addEventListener('resize', pauseVideosOutsideFrame);
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        videos.forEach((video) => video.pause());
+    }
+});
+
 document.querySelectorAll('.countdown').forEach((element) => {
     const target = new Date(element.dataset.date).getTime();
     const dakarDate = new Intl.DateTimeFormat('en-CA', {

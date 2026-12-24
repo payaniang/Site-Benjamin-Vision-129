@@ -15,11 +15,11 @@
 @elseif($event->media_path && $event->media_type === 'video')
     @if($thumbnailOnly)
         <video class="event-media-video" muted aria-hidden="true" playsinline preload="none">
-            <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}">
+            <source src="{{ $eventMediaUrl }}">
         </video>
     @else
-        <video class="event-media-video" controls playsinline preload="none">
-            <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($event->media_path) }}">
+        <video class="event-media-video" controls playsinline preload="none" @if($eventPosterUrl) poster="{{ $eventPosterUrl }}" @endif>
+            <source src="{{ $eventMediaUrl }}">
             Votre navigateur ne prend pas en charge la lecture de cette vidéo.
         </video>
     @endif
