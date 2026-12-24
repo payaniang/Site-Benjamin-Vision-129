@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/splash', [PublicController::class, 'home'])->name('splash');
 Route::get('/actualites', [PublicController::class, 'publications'])->name('publications');
+Route::get('/actualites/{post}', [PublicController::class, 'publicationShow'])->name('publications.show');
 Route::get('/actualites/{post}/telecharger', [PublicController::class, 'downloadPublicationImage'])
     ->name('publications.download');
 Route::get('/actualites/{post}/images/{media}/telecharger', [PublicController::class, 'downloadPublicationMedia'])

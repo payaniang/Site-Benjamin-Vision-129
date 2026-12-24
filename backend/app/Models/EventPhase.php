@@ -8,7 +8,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EventPhase extends Model
 {
-    protected $fillable = ['event_id', 'phase', 'notes', 'document_path'];
+    protected $fillable = [
+        'event_id',
+        'phase',
+        'notes',
+        'report',
+        'observations',
+        'document_path',
+    ];
 
     public function event(): BelongsTo
     {

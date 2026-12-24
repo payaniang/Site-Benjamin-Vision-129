@@ -366,7 +366,10 @@ class ExampleTest extends TestCase
             ->assertDontSee('Brouillon invisible');
 
         $response->assertSee('Publication 8');
-        foreach (range(1, 7) as $number) {
+        foreach (range(3, 7) as $number) {
+            $response->assertSee('Publication '.$number);
+        }
+        foreach (range(1, 2) as $number) {
             $response->assertDontSee('Publication '.$number);
         }
 
@@ -435,6 +438,52 @@ class ExampleTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Titre corrigé')->assertSee('Texte corrigé');
     }
 
+    public function test_admin_can_replace_a_publication_media_and_remove_selected_gallery_media(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('publications/cover.png', 'cover');
+        Storage::disk('public')->put('publications/gallery.jpg', 'gallery');
+        $post = Post::create([
+            'title' => 'Publication à modifier',
+            'type' => 'image',
+            'media_path' => 'storage/publications/cover.png',
+            'published_at' => now(),
+        ]);
+        $galleryMedia = $post->media()->create([
+            'file_path' => 'storage/publications/gallery.jpg',
+            'original_name' => 'gallery.jpg',
+        ]);
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.post.edit', $post))
+            ->assertOk()
+            ->assertSee('gallery.jpg')
+            ->assertSee('name="delete_media[]"', false);
+
+        $this->put(route('admin.post.update', $post), [
+            'title' => 'Publication à modifier',
+            'type' => 'article',
+            'remove_media' => '1',
+            'delete_media' => [$galleryMedia->id],
+            'images' => [UploadedFile::fake()->create('nouvelle-video.mp4', 100, 'video/mp4')],
+        ])->assertRedirect(route('admin.posts.index'));
+
+        $post->refresh();
+        $this->assertNull($post->media_path);
+        $this->assertDatabaseMissing('post_media', ['id' => $galleryMedia->id]);
+        $replacementMedia = $post->media()->firstOrFail();
+        $this->assertSame('nouvelle-video.mp4', $replacementMedia->original_name);
+        $this->assertStringEndsWith('.mp4', $replacementMedia->file_path);
+        Storage::disk('public')->assertMissing('publications/cover.png');
+        Storage::disk('public')->assertMissing('publications/gallery.jpg');
+        Storage::disk('public')->assertExists(str_replace('storage/', '', $replacementMedia->file_path));
+        $this->get(route('publications.show', $post))
+            ->assertOk()
+            ->assertSee('nouvelle-video.mp4')
+            ->assertSee('<video', false);
+    }
+
     public function test_publication_creation_uses_a_separate_form_and_redirects_to_home(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
@@ -498,17 +547,18 @@ class ExampleTest extends TestCase
             ], false);
     }
 
-    public function test_publication_images_can_be_downloaded_but_unpublished_and_video_media_cannot(): void
+    public function test_published_publication_images_and_videos_can_be_downloaded_but_drafts_cannot(): void
     {
         config([
             'services.vercel_blob.required' => true,
             'services.vercel_blob.public_token' => 'vercel_blob_rw_publicstore_testtoken',
         ]);
         Http::fake([
-            'https://publicstore.public.blob.vercel-storage.com/*' => Http::response(
-                'image contents',
-                200,
-                ['Content-Type' => 'image/png']
+            'https://publicstore.public.blob.vercel-storage.com/publications/affiche.png' => Http::response(
+                'image contents', 200, ['Content-Type' => 'image/png']
+            ),
+            'https://publicstore.public.blob.vercel-storage.com/publications/video.mp4' => Http::response(
+                'video contents', 200, ['Content-Type' => 'video/mp4']
             ),
         ]);
 
@@ -528,7 +578,10 @@ class ExampleTest extends TestCase
         $this->get(route('publications'))
             ->assertOk()
             ->assertSee(route('publications.download', $post), false)
-            ->assertSee('Télécharger l’image');
+            ->assertSee('Télécharger le média principal');
+        $this->get(route('publications.show', $post))
+            ->assertOk()
+            ->assertSee('Affiche de l’événement');
 
         $this->assertStringContainsString(
             'attachment',
@@ -549,7 +602,10 @@ class ExampleTest extends TestCase
         ]);
 
         $this->get(route('publications.download', $draft))->assertNotFound();
-        $this->get(route('publications.download', $video))->assertNotFound();
+        $this->get(route('publications.download', $video))
+            ->assertOk()
+            ->assertHeader('content-type', 'video/mp4');
+        $this->get(route('publications.show', $draft))->assertNotFound();
     }
 
     public function test_admin_can_publish_and_download_multiple_images_in_one_publication(): void
@@ -574,12 +630,16 @@ class ExampleTest extends TestCase
             ->assertSee(route('admin.post.media-upload-token'), false);
 
         $uploads = [];
-        foreach (['premiere.png', 'deuxieme.png'] as $name) {
+        foreach (['premiere.png', 'deuxieme.png', 'temoignage.mp4'] as $name) {
             $upload = $this->postJson(route('admin.post.media-upload-token'), [
                 'name' => $name,
                 'size' => 1024,
             ])->assertOk()->json();
-            $this->assertMatchesRegularExpression('#^publications/[0-9a-f-]+\.png$#', $upload['pathname']);
+            $extension = pathinfo($name, PATHINFO_EXTENSION);
+            $this->assertMatchesRegularExpression(
+                '#^publications/[0-9a-f-]+\.'.preg_quote($extension, '#').'$#',
+                $upload['pathname']
+            );
             $uploads[] = [
                 'pathname' => $upload['pathname'],
                 'name' => $upload['name'],
@@ -594,20 +654,27 @@ class ExampleTest extends TestCase
         ])->assertRedirect(route('home'));
 
         $post = Post::where('title', 'Publication avec plusieurs images')->firstOrFail();
-        $this->assertCount(2, $post->media);
+        $this->assertCount(3, $post->media);
         $response = $this->get(route('publications'))
             ->assertOk()
             ->assertSee('Publication avec plusieurs images')
-            ->assertSee(route('publications.media.download', [$post, $post->media[0]]), false)
-            ->assertSee(route('publications.media.download', [$post, $post->media[1]]), false);
+            ->assertSee(route('publications.show', $post), false)
+            ->assertSee('Voir tout · 3 médias');
 
         foreach ($post->media as $image) {
             $this->get(route('publications.media.download', [$post, $image]))
-                ->assertOk()
-                ->assertHeader('content-type', 'image/png');
+                ->assertOk();
         }
 
-        $this->assertStringContainsString('Télécharger l’image', $response->getContent());
+        $detail = $this->get(route('publications.show', $post))
+            ->assertOk()
+            ->assertSee('premiere.png')
+            ->assertSee('deuxieme.png')
+            ->assertSee('temoignage.mp4');
+        foreach ($post->media as $media) {
+            $detail->assertSee(route('publications.media.download', [$post, $media]), false);
+        }
+        $this->assertStringContainsString('Voir tout · 3 médias', $response->getContent());
         $this->post(route('admin.publish'), [
             'title' => 'Publication avec image non vérifiée',
             'type' => 'image',
@@ -666,7 +733,7 @@ class ExampleTest extends TestCase
         $this->assertDatabaseMissing('posts', ['title' => 'Vidéo non vérifiée']);
     }
 
-    public function test_admin_can_add_multiple_images_from_the_local_upload_form_and_remove_them_with_the_post(): void
+    public function test_admin_can_add_multiple_images_and_videos_from_the_local_upload_form_and_remove_them_with_the_post(): void
     {
         Storage::fake('public');
         $admin = User::factory()->create(['is_admin' => true]);
@@ -676,7 +743,7 @@ class ExampleTest extends TestCase
                 'type' => 'article',
                 'images' => [
                     UploadedFile::fake()->image('une.png'),
-                    UploadedFile::fake()->image('deux.png'),
+                    UploadedFile::fake()->create('deux.mp4', 100, 'video/mp4'),
                 ],
                 'uploaded_images' => '[]',
             ])
@@ -1219,7 +1286,7 @@ class ExampleTest extends TestCase
             'title' => 'Assemblée mise à jour',
             'starts_at' => now()->addDays(9)->format('Y-m-d\TH:i'),
             'location' => 'Pikine',
-        ])->assertRedirect(route('events'));
+        ])->assertRedirect(route('events.show', $event));
 
         $this->assertDatabaseHas('events', [
             'id' => $event->id,
@@ -1273,36 +1340,55 @@ class ExampleTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.events.index'))
             ->assertOk()
-            ->assertSee('<section class="phase-details">', false)
+            ->assertSee(route('events.show', $event), false)
+            ->assertSee(route('admin.event.edit', $event), false)
+            ->assertDontSee('data-event-phase-media-upload', false)
+            ->assertDontSee('name="report"', false);
+
+        $this->get(route('admin.event.edit', $event))
+            ->assertOk()
+            ->assertSee('<section class="phase-details event-editor-followup">', false)
             ->assertDontSee('<details class="phase-details">', false)
             ->assertSee('name="media[]"', false)
             ->assertDontSee('name="document"', false)
             ->assertDontSee('Document interne')
+            ->assertSee('name="report"', false)
+            ->assertSee('name="observations"', false)
             ->assertSee('multiple', false)
             ->assertSee('data-event-phase-media-upload', false)
             ->assertSee(route('admin.phase.media-upload-token', $event), false)
             ->assertSee('Préparation de l’événement')
             ->assertSee('Déroulement de l’événement')
             ->assertSee('Bilan et activités après l’événement')
-            ->assertSeeInOrder(['Enregistrer', 'Voir la galerie (0)'])
+            ->assertSeeInOrder(['Enregistrer cette étape', 'Voir la galerie (0)'])
             ->assertSee(route('events.phase', ['event' => $event, 'phase' => 'avant']), false);
 
         $this->post(route('admin.phase.save', $event), [
             'phase' => 'avant',
             'notes' => 'Préparation terminée.',
+            'report' => 'Les équipes sont prêtes.',
+            'observations' => 'Confirmer le transport.',
             'media' => [
                 UploadedFile::fake()->image('preparation.jpg'),
                 UploadedFile::fake()->create('interview.mp4', 100, 'video/mp4'),
                 UploadedFile::fake()->create('temoignage.mp3', 100, 'audio/mpeg'),
+                UploadedFile::fake()->create('rapport.pdf', 100, 'application/pdf'),
             ],
         ])->assertRedirect();
 
         $phase = EventPhase::where('event_id', $event->id)->where('phase', 'avant')->firstOrFail();
-        $this->assertSame(3, $phase->media()->count());
+        $this->assertSame(4, $phase->media()->count());
+        $this->assertSame('Les équipes sont prêtes.', $phase->report);
+        $this->assertSame('Confirmer le transport.', $phase->observations);
         $this->assertDatabaseHas('event_phase_media', [
             'event_phase_id' => $phase->id,
             'media_type' => 'image',
             'original_name' => 'preparation.jpg',
+        ]);
+        $this->assertDatabaseHas('event_phase_media', [
+            'event_phase_id' => $phase->id,
+            'media_type' => 'file',
+            'original_name' => 'rapport.pdf',
         ]);
 
         foreach ($phase->media as $item) {
@@ -1329,7 +1415,7 @@ class ExampleTest extends TestCase
 
         $this->get(route('events'))
             ->assertOk()
-            ->assertSee('Voir tout le suivi · 5 médias')
+            ->assertSee('Voir tout le suivi · 6 médias')
             ->assertSee(route('events.followup', $event), false)
             ->assertDontSee('Voir avant ·')
             ->assertDontSee('Voir pendant ·')
@@ -1358,8 +1444,11 @@ class ExampleTest extends TestCase
                 'event' => $event,
                 'media' => $phase->media->firstWhere('original_name', 'preparation.jpg'),
             ]), false)
+            ->assertSee('Les équipes sont prêtes.')
+            ->assertSee('Confirmer le transport.')
             ->assertSee('interview.mp4')
             ->assertSee('temoignage.mp3')
+            ->assertSee('rapport.pdf')
             ->assertSee('<video controls', false)
             ->assertSee('<audio controls', false);
 
@@ -1375,6 +1464,12 @@ class ExampleTest extends TestCase
 
         $this->get(route('events.phase', ['event' => $event, 'phase' => 'invalide']))
             ->assertNotFound();
+
+        $this->get(route('admin.event.edit', $event))
+            ->assertOk()
+            ->assertSee('Les équipes sont prêtes.')
+            ->assertSee('Confirmer le transport.')
+            ->assertSee('rapport.pdf');
 
         $otherEvent = Event::create([
             'title' => 'Autre événement',
@@ -1455,6 +1550,57 @@ class ExampleTest extends TestCase
             'file_path' => $upload['pathname'],
             'original_name' => 'interview.mp4',
         ]);
+    }
+
+    public function test_admin_can_remove_phase_media_without_touching_another_phase(): void
+    {
+        Storage::fake('public');
+        $event = Event::create([
+            'title' => 'Événement avec médias par étape',
+            'starts_at' => now()->addDays(4),
+            'location' => 'Dakar',
+        ]);
+        $before = EventPhase::create(['event_id' => $event->id, 'phase' => 'avant']);
+        $during = EventPhase::create(['event_id' => $event->id, 'phase' => 'pendant']);
+        $beforePath = 'event-phases/'.$event->id.'/avant.jpg';
+        $duringPath = 'event-phases/'.$event->id.'/pendant.jpg';
+        Storage::disk('public')->put($beforePath, 'before');
+        Storage::disk('public')->put($duringPath, 'during');
+        $beforeMedia = EventPhaseMedia::create([
+            'event_phase_id' => $before->id,
+            'media_type' => 'image',
+            'file_path' => $beforePath,
+            'original_name' => 'avant.jpg',
+        ]);
+        $duringMedia = EventPhaseMedia::create([
+            'event_phase_id' => $during->id,
+            'media_type' => 'image',
+            'file_path' => $duringPath,
+            'original_name' => 'pendant.jpg',
+        ]);
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.event.edit', $event))
+            ->assertOk()
+            ->assertSee('avant.jpg')
+            ->assertSee('pendant.jpg');
+
+        $this->post(route('admin.phase.save', $event), [
+            'phase' => 'avant',
+            'delete_media' => [$duringMedia->id],
+        ])->assertSessionHasErrors('delete_media');
+        $this->assertDatabaseHas('event_phase_media', ['id' => $duringMedia->id]);
+
+        $this->post(route('admin.phase.save', $event), [
+            'phase' => 'avant',
+            'delete_media' => [$beforeMedia->id],
+        ])->assertRedirect(route('events.show', $event));
+
+        $this->assertDatabaseMissing('event_phase_media', ['id' => $beforeMedia->id]);
+        $this->assertDatabaseHas('event_phase_media', ['id' => $duringMedia->id]);
+        Storage::disk('public')->assertMissing($beforePath);
+        Storage::disk('public')->assertExists($duringPath);
     }
 
     public function test_homepage_orders_upcoming_events_by_date_while_other_lists_use_recent_addition(): void

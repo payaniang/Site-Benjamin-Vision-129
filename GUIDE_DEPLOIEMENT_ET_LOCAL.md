@@ -53,6 +53,8 @@ Une migration est un nouveau fichier dans `backend/database/migrations`. Elle do
 php artisan migrate --force --env=production
 ```
 
+La modification du suivi des événements ajoute `2026_12_24_000001_add_reports_to_event_phases.php`, qui ajoute les champs « compte rendu » et « constats ». Pour mettre à jour la base locale, placez-vous dans `backend` et lancez `php artisan migrate` avec le fichier `.env` local configuré. Cette migration est additive et ne supprime aucune donnée.
+
 Si ce fichier n’existe pas, appliquez la migration depuis un environnement de production autorisé et configuré. Ne publiez jamais les identifiants de la base sur GitHub et n’exécutez jamais `migrate:fresh` en production : cette commande peut effacer les données.
 
 Pour une modification qui ne change pas la base de données (texte, image, CSS ou JavaScript), il n’y a normalement pas de migration à lancer.

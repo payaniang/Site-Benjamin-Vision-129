@@ -538,10 +538,9 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
         event.preventDefault();
         const oversizedFile = mediaFile && mediaFile.size > 50 * 1024 * 1024
             ? mediaFile
-            : images.find((file) => file.size > 35 * 1024 * 1024);
+            : images.find((file) => file.size > 50 * 1024 * 1024);
         if (oversizedFile) {
-            const limit = oversizedFile === mediaFile ? '50' : '35';
-            status.textContent = `${oversizedFile.name} dépasse la limite de ${limit} Mo.`;
+            status.textContent = `${oversizedFile.name} dépasse la limite de 50 Mo.`;
             return;
         }
 
@@ -573,7 +572,7 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
                     }
 
                     const validationMessage = Object.values(upload.errors || {}).flat()[0];
-                    throw new Error(validationMessage || upload.message || 'Impossible de préparer une image.');
+                    throw new Error(validationMessage || upload.message || 'Impossible de préparer ce média.');
                 }
 
                 return upload;
@@ -610,7 +609,7 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
 
             for (let index = 0; index < images.length; index += 1) {
                 const file = images[index];
-                status.textContent = `Préparation de l’image ${index + 1}/${images.length}…`;
+                status.textContent = `Préparation du média ${index + 1}/${images.length}…`;
                 const upload = await prepareUpload(file);
                 if (!upload) {
                     if (index === 0) {
@@ -618,11 +617,11 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
                         return;
                     }
 
-                    throw new Error('Le stockage des images est temporairement indisponible. Réessayez.');
+                    throw new Error('Le stockage des médias est temporairement indisponible. Réessayez.');
                 }
 
                 await uploadToVercelBlob(upload, file, (percent) => {
-                    status.textContent = `Envoi de l’image ${index + 1}/${images.length}… ${percent} %`;
+                    status.textContent = `Envoi du média ${index + 1}/${images.length}… ${percent} %`;
                 });
                 uploadedImages.push({
                     pathname: upload.pathname,
@@ -639,7 +638,7 @@ document.querySelectorAll('[data-publication-upload]').forEach((form) => {
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
             console.error(error);
-            status.textContent = error.message || 'L’envoi des images a échoué. Réessayez.';
+            status.textContent = error.message || 'L’envoi des médias a échoué. Réessayez.';
             submitButton.disabled = false;
             mediaInput.disabled = false;
             imageInput.disabled = false;

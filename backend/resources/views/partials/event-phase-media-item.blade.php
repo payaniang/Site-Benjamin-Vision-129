@@ -11,6 +11,12 @@
                 <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}">
                 Votre navigateur ne prend pas en charge la lecture audio.
             </audio>
+        @elseif($item->media_type === 'file')
+            <a class="event-file-preview" href="{{ route('events.phase-media.download', ['event' => $event, 'media' => $item]) }}">
+                <span class="file-preview-icon" aria-hidden="true">DOC</span>
+                <strong>{{ $item->original_name }}</strong>
+                <small>Ouvrir ou télécharger le document ↗</small>
+            </a>
         @else
             <video controls playsinline preload="none">
                 <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($item->file_path) }}">

@@ -75,6 +75,13 @@ class AdminController extends Controller
         'png' => 'image/png',
         'gif' => 'image/gif',
         'webp' => 'image/webp',
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'ppt' => 'application/vnd.ms-powerpoint',
+        'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'xls' => 'application/vnd.ms-excel',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'mp4' => 'video/mp4',
         'mov' => 'video/quicktime',
         'webm' => 'video/webm',
@@ -392,7 +399,7 @@ class AdminController extends Controller
 
         if (! $upload) {
             return response()->json([
-                'message' => 'Le stockage direct des images n’est pas configuré.',
+                'message' => 'Le stockage direct des médias n’est pas configuré.',
             ], 503);
         }
 
@@ -414,15 +421,25 @@ class AdminController extends Controller
             'type' => 'required|in:article,image,video,interview',
             'media' => 'nullable|file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
             'images' => 'nullable|array',
-            'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
+            'images.*' => 'file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
             'uploaded_images' => 'nullable|string|max:50000|json',
             'uploaded_media_path' => 'nullable|string|max:255',
             'uploaded_media_name' => 'nullable|string|max:255',
             'uploaded_media_signature' => 'nullable|string|size:64',
             'remove_media' => 'nullable|boolean',
+            'delete_media' => 'nullable|array',
+            'delete_media.*' => 'required|integer|distinct|exists:post_media,id',
         ]);
         $uploadedImages = $this->validatedUploadedPublicationImages($data['uploaded_images'] ?? null);
         $uploadedMedia = $this->validatedUploadedPublicationMedia($request);
+        $deleteIds = array_map('intval', $data['delete_media'] ?? []);
+        $mediaToDelete = $post->media()->whereIn('id', $deleteIds)->get();
+
+        if ($mediaToDelete->count() !== count($deleteIds)) {
+            throw ValidationException::withMessages([
+                'delete_media' => 'Un média sélectionné ne fait pas partie de cette publication.',
+            ]);
+        }
 
         $oldMediaPath = $post->media_path;
         $media = $request->file('media');
@@ -448,10 +465,15 @@ class AdminController extends Controller
             'type' => $data['type'],
             'media_path' => $newMediaPath ?: ($request->boolean('remove_media') ? null : $post->media_path),
         ])->save();
-        $this->appendPostImages($post, $uploadedImages, $request->file('images', []));
+        $this->appendPostMedia($post, $uploadedImages, $request->file('images', []));
 
         if ($oldMediaPath && ($newMediaPath || $request->boolean('remove_media'))) {
             $this->blobStorage->deletePublic($oldMediaPath);
+        }
+
+        foreach ($mediaToDelete as $media) {
+            $this->blobStorage->deletePublic($media->file_path);
+            $media->delete();
         }
 
         return redirect()->route('admin.posts.index')->with('success', 'Publication modifiée.');
@@ -490,7 +512,7 @@ class AdminController extends Controller
             'type' => 'required|in:article,image,video,interview',
             'media' => 'nullable|file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
             'images' => 'nullable|array',
-            'images.*' => 'file|image|max:51200|mimes:jpg,jpeg,png,webp',
+            'images.*' => 'file|max:51200|mimes:jpg,jpeg,png,webp,mp4,mov,webm',
             'uploaded_images' => 'nullable|string|max:50000|json',
             'uploaded_media_path' => 'nullable|string|max:255',
             'uploaded_media_name' => 'nullable|string|max:255',
@@ -524,7 +546,7 @@ class AdminController extends Controller
             'published_at' => now(),
             'created_by' => Auth::id(),
         ]);
-        $this->appendPostImages($post, $uploadedImages, $request->file('images', []));
+        $this->appendPostMedia($post, $uploadedImages, $request->file('images', []));
 
         return redirect()->route('home')->with([
             'admin_success' => 'Publication mise en ligne.',
@@ -656,6 +678,8 @@ class AdminController extends Controller
 
     public function editEvent(Event $event)
     {
+        $event->load('phases.media');
+
         return view('admin-event-form', compact('event'));
     }
 
@@ -673,7 +697,7 @@ class AdminController extends Controller
 
         $event->save();
 
-        return redirect()->route('events')->with('success', 'Événement modifié.');
+        return redirect()->route('events.show', $event)->with('admin_success', 'Événement modifié.');
     }
 
     private function validateEvent(Request $request): array
@@ -759,7 +783,7 @@ class AdminController extends Controller
         $uploads = json_decode($serialized, true, 512, JSON_THROW_ON_ERROR);
         if (! is_array($uploads) || ! array_is_list($uploads)) {
             throw ValidationException::withMessages([
-                'images' => 'Les images envoyées n’ont pas pu être vérifiées.',
+                'images' => 'Les médias envoyés n’ont pas pu être vérifiés.',
             ]);
         }
 
@@ -772,7 +796,7 @@ class AdminController extends Controller
             $safeName = is_string($name) ? basename(str_replace('\\', '/', $name)) : '';
 
             if (! is_string($path)
-                || ! preg_match('#^publications/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp)$#D', $path)
+                || ! preg_match('#^publications/[A-Za-z0-9-]+\.(?:jpg|jpeg|png|webp|mp4|mov|webm)$#D', $path)
                 || ! is_string($name)
                 || $safeName !== $name
                 || ! is_string($signature)
@@ -780,7 +804,7 @@ class AdminController extends Controller
                 || ! isset(self::PUBLICATION_MEDIA_CONTENT_TYPES[$extension])
                 || ! hash_equals($this->mediaUploadSignature($path, $name), $signature)) {
                 throw ValidationException::withMessages([
-                    'images' => 'Une image envoyée n’a pas pu être vérifiée. Veuillez la sélectionner à nouveau.',
+                    'images' => 'Un média envoyé n’a pas pu être vérifié. Veuillez le sélectionner à nouveau.',
                 ]);
             }
 
@@ -866,21 +890,23 @@ class AdminController extends Controller
                 'original_name' => $name,
                 'media_type' => str_starts_with($contentType, 'image/')
                     ? 'image'
-                    : (str_starts_with($contentType, 'audio/') ? 'audio' : 'video'),
+                    : (str_starts_with($contentType, 'audio/')
+                        ? 'audio'
+                        : (str_starts_with($contentType, 'video/') ? 'video' : 'file')),
             ];
         }
 
         return $validated;
     }
 
-    private function appendPostImages(Post $post, array $uploadedImages, array $files): void
+    private function appendPostMedia(Post $post, array $uploadedImages, array $files): void
     {
         $media = $uploadedImages;
 
         foreach ($files as $file) {
             $path = $this->blobStorage->storePublic($file, 'publications');
             if (! $path) {
-                throw new RuntimeException('Une image de la publication n’a pas pu être enregistrée.');
+                throw new RuntimeException('Un média de la publication n’a pas pu être enregistré.');
             }
 
             $media[] = [
@@ -935,9 +961,13 @@ class AdminController extends Controller
         $data = $request->validate([
             'phase' => 'required|in:avant,pendant,apres',
             'notes' => 'nullable|string|max:20000',
+            'report' => 'nullable|string|max:20000',
+            'observations' => 'nullable|string|max:20000',
             'media' => 'nullable|array',
-            'media.*' => 'file|max:51200|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,m4v,mp3,wav,m4a,aac,ogg',
+            'media.*' => 'file|max:51200|mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,ppt,pptx,xls,xlsx,mp4,mov,webm,m4v,mp3,wav,m4a,aac,ogg',
             'uploaded_media' => 'nullable|string|max:100000|json',
+            'delete_media' => 'nullable|array',
+            'delete_media.*' => 'required|integer|distinct|exists:event_phase_media,id',
         ]);
         $uploadedMedia = $this->validatedUploadedEventPhaseMedia($data['uploaded_media'] ?? null, $event);
         $files = $data['media'] ?? [];
@@ -951,13 +981,30 @@ class AdminController extends Controller
             'event_id' => $event->id,
             'phase' => $data['phase'],
         ]);
-        $phase->notes = $data['notes'] ?? null;
+        $deleteIds = array_map('intval', $data['delete_media'] ?? []);
+        $mediaToDelete = $phase->exists
+            ? $phase->media()->whereIn('id', $deleteIds)->get()
+            : collect();
+
+        if ($mediaToDelete->count() !== count($deleteIds)) {
+            throw ValidationException::withMessages([
+                'delete_media' => 'Un média sélectionné ne fait pas partie de cette étape.',
+            ]);
+        }
+
+        $phase->fill([
+            'notes' => $data['notes'] ?? null,
+            'report' => $data['report'] ?? null,
+            'observations' => $data['observations'] ?? null,
+        ]);
 
         foreach ($files as $file) {
             $mimeType = $file->getMimeType() ?? '';
             $mediaType = Str::startsWith($mimeType, 'image/')
                 ? 'image'
-                : (Str::startsWith($mimeType, 'audio/') ? 'audio' : 'video');
+                : (Str::startsWith($mimeType, 'audio/')
+                    ? 'audio'
+                    : (Str::startsWith($mimeType, 'video/') ? 'video' : 'file'));
 
             $path = $this->blobStorage->storePublic($file, 'event-phases/'.$event->id);
             if (! $path) {
@@ -980,7 +1027,12 @@ class AdminController extends Controller
             ]);
         }
 
-        return back()->with('success', 'Suivi enregistré.');
+        foreach ($mediaToDelete as $media) {
+            $this->blobStorage->deletePublic($media->file_path);
+            $media->delete();
+        }
+
+        return redirect()->route('events.show', $event)->with('admin_success', 'Suivi de l’événement mis à jour.');
     }
 
     public function saveCommission(Request $request)

@@ -18,6 +18,8 @@
             <a class="button button-secondary" href="{{ route('events') }}">Retour aux événements</a>
         </div>
 
+        @include('partials.event-phase-notes', ['phaseRecord' => $phaseRecord])
+
         <div class="phase-media-grid">
             @forelse($media as $item)
                 @include('partials.event-phase-media-item', ['item' => $item, 'event' => $event])

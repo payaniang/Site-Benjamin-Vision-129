@@ -31,6 +31,8 @@
                     @endif
                 </div>
 
+                @include('partials.event-phase-notes', ['phaseRecord' => $phaseRecord])
+
                 @if($phaseRecord?->media->isNotEmpty())
                     <div class="phase-media-grid">
                         @foreach($phaseRecord->media as $item)

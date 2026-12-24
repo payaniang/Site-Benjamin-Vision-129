@@ -36,9 +36,9 @@
                         <span class="optional">50 Mo maximum. La vidéo est envoyée directement vers le stockage en ligne.</span>
                     </label>
                 </div>
-                <label>Ajouter plusieurs images <span class="optional">(facultatif)</span>
-                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-publication-images>
-                    <span class="optional">Sélectionnez plusieurs images JPG, PNG ou WebP (35 Mo maximum par image).</span>
+                <label>Ajouter plusieurs médias <span class="optional">(facultatif)</span>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple data-publication-images>
+                    <span class="optional">Sélectionnez plusieurs images ou vidéos (50 Mo maximum par fichier).</span>
                     <span class="optional" data-publication-upload-status aria-live="polite"></span>
                 </label>
                 <div class="event-editor-actions">

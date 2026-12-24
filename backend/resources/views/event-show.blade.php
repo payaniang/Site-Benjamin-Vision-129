@@ -62,9 +62,7 @@
                         <span class="tag">{{ $phaseRecord->media->count() }} média{{ $phaseRecord->media->count() > 1 ? 's' : '' }}</span>
                     @endif
                 </header>
-                @if($phaseRecord?->notes)
-                    <p class="event-show-phase-notes">{{ $phaseRecord->notes }}</p>
-                @endif
+                @include('partials.event-phase-notes', ['phaseRecord' => $phaseRecord])
                 @if($phaseRecord?->media->isNotEmpty())
                     <div class="phase-media-grid">
                         @foreach($phaseRecord->media as $item)

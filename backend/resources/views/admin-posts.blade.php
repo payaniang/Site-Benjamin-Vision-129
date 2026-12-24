@@ -18,29 +18,21 @@
                         <small class="admin-content-author">Publié par : {{ $post->creator?->name ?? 'Non renseigné' }}</small>
                     </div>
                 </header>
-                @if($post->media_path)
+                @foreach($post->mediaItems() as $mediaItem)
+                    @php($mediaExtension = strtolower(pathinfo($mediaItem['file_path'], PATHINFO_EXTENSION)))
                     <div class="admin-post-media">
-                        @if(in_array(strtolower(pathinfo($post->media_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm']))
+                        @if(in_array($mediaExtension, ['mp4', 'mov', 'webm'], true))
                             <video controls playsinline preload="none">
-                                <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path) }}">
+                                <source src="{{ app(\App\Support\VercelBlobStorage::class)->publicUrl($mediaItem['file_path']) }}">
                                 Votre navigateur ne prend pas en charge la lecture de cette vidéo.
                             </video>
                         @else
-                            @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($post->media_path))
-                            <img data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
-                            <noscript><img src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
+                            @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($mediaItem['file_path']))
+                            <img data-lazy-src="{{ $imageUrl }}" alt="{{ $mediaItem['original_name'] }}" loading="lazy" decoding="async">
+                            <noscript><img src="{{ $imageUrl }}" alt="{{ $mediaItem['original_name'] }}"></noscript>
                         @endif
                     </div>
-                @endif
-                @if($post->media->isNotEmpty())
-                    <div class="admin-post-media">
-                        @foreach($post->media as $image)
-                            @php($imageUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($image->file_path))
-                            <img data-lazy-src="{{ $imageUrl }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
-                            <noscript><img src="{{ $imageUrl }}" alt="{{ $post->title }}"></noscript>
-                        @endforeach
-                    </div>
-                @endif
+                @endforeach
                 @if($post->body)
                     <p class="admin-post-card-body">{{ $post->body }}</p>
                 @endif

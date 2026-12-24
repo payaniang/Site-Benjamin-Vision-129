@@ -28,25 +28,48 @@
                             @endforeach
                         </select>
                     </label>
-                    <label>Remplacer le média
+                    <label>Remplacer le média principal
                         <input type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" data-publication-media>
                         <span class="optional">50 Mo maximum. La vidéo est envoyée directement vers le stockage en ligne.</span>
                     </label>
                 </div>
-                <label>Ajouter plusieurs images <span class="optional">(facultatif)</span>
-                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-publication-images>
-                    <span class="optional">
-                        @if($post->media->isNotEmpty())
-                            {{ $post->media->count() }} image(s) déjà associée(s). Vous pouvez en ajouter d’autres.
-                        @else
-                            Sélectionnez plusieurs images JPG, PNG ou WebP (35 Mo maximum par image).
-                        @endif
-                    </span>
+                <label>Ajouter plusieurs médias <span class="optional">(facultatif)</span>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple data-publication-images>
+                    <span class="optional">Sélectionnez plusieurs images ou vidéos (50 Mo maximum par fichier).</span>
                     <span class="optional" data-publication-upload-status aria-live="polite"></span>
                 </label>
-                @if($post->media_path)
-                    <p class="muted">Un média est actuellement associé à cette publication.</p>
-                    <label class="checkbox-label"><input type="checkbox" name="remove_media" value="1"> Supprimer le média actuel</label>
+                @if($post->mediaItems()->isNotEmpty())
+                    <section class="post-current-media">
+                        <h2>Médias actuellement associés</h2>
+                        <div class="post-current-media-grid">
+                            @foreach($post->mediaItems() as $mediaItem)
+                                @php($mediaExtension = strtolower(pathinfo($mediaItem['file_path'], PATHINFO_EXTENSION)))
+                                @php($mediaUrl = app(\App\Support\VercelBlobStorage::class)->publicUrl($mediaItem['file_path']))
+                                <div class="post-current-media-item">
+                                    <div class="post-current-media-preview">
+                                        @if(in_array($mediaExtension, ['mp4', 'mov', 'webm'], true))
+                                            <video controls playsinline preload="none">
+                                                <source src="{{ $mediaUrl }}">
+                                                Votre navigateur ne prend pas en charge la lecture de cette vidéo.
+                                            </video>
+                                        @else
+                                            <img data-lazy-src="{{ $mediaUrl }}" alt="{{ $mediaItem['original_name'] }}" loading="lazy" decoding="async">
+                                            <noscript><img src="{{ $mediaUrl }}" alt="{{ $mediaItem['original_name'] }}"></noscript>
+                                        @endif
+                                    </div>
+                                    <span>{{ $mediaItem['original_name'] }}</span>
+                                    <label class="checkbox-label">
+                                        @if($mediaItem['id'])
+                                            <input type="checkbox" name="delete_media[]" value="{{ $mediaItem['id'] }}">
+                                        @else
+                                            <input type="checkbox" name="remove_media" value="1">
+                                        @endif
+                                        Supprimer ce média
+                                    </label>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
                 @endif
                 <div class="event-editor-actions">
                     <a class="button button-secondary" href="{{ route('admin.posts.index') }}">Annuler</a>

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Hash;
 
 class PublicController extends Controller
 {
-    private const HOME_PUBLICATION_LIMIT = 1;
+    private const HOME_PUBLICATION_LIMIT = 6;
 
     public function home()
     {
@@ -57,6 +57,16 @@ class PublicController extends Controller
         ]);
     }
 
+    public function publicationShow(Post $post)
+    {
+        $post = $this->publishedPostsQuery()->whereKey($post->getKey())->firstOrFail();
+
+        return view('publication-show', [
+            'post' => $post,
+            'mediaItems' => $post->mediaItems(),
+        ]);
+    }
+
     public function downloadPublicationImage(Post $post, VercelBlobStorage $blobStorage)
     {
         abort_unless($this->publishedPostsQuery()->whereKey($post->getKey())->exists(), 404);
@@ -65,7 +75,7 @@ class PublicController extends Controller
         abort_unless(is_string($mediaPath) && $mediaPath !== '', 404);
 
         $extension = strtolower(pathinfo($mediaPath, PATHINFO_EXTENSION));
-        abort_unless(in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'], true), 404);
+        abort_unless(in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'mp4', 'mov', 'png', 'webm', 'webp'], true), 404);
 
         return $blobStorage->publicFileResponse($mediaPath, $post->title.'.'.$extension);
     }
@@ -155,6 +165,7 @@ class PublicController extends Controller
         return view('event-phase-media', [
             'event' => $event,
             'phaseLabel' => $phaseLabels[$phase],
+            'phaseRecord' => $phaseRecord,
             'media' => $phaseRecord?->media ?? collect(),
         ]);
     }

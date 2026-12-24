@@ -74,9 +74,87 @@
                 </div>
             @endif
             <div class="event-editor-actions">
-                <a class="button button-secondary" href="{{ route('admin.dashboard') }}">Annuler</a>
+                <a class="button button-secondary" href="{{ $event->exists ? route('admin.events.index') : route('admin.dashboard') }}">Annuler</a>
                 <button class="button" type="submit">{{ $event->exists ? 'Enregistrer les modifications' : 'Publier l’événement' }} <span>↗</span></button>
             </div>
         </form>
+
+        @if($event->exists)
+            <section class="phase-details event-editor-followup">
+                <div class="phase-section-heading">
+                    <div>
+                        <span class="eyebrow">Suivi de l’événement</span>
+                        <h3>Avant, pendant et après</h3>
+                        <p>Ajoutez les notes, comptes rendus, constats et médias de chaque étape.</p>
+                    </div>
+                    <a class="button button-secondary small-button" href="{{ route('events.show', $event) }}">Voir la fiche publique</a>
+                </div>
+                <div class="phase-grid">
+                    @foreach([
+                        'avant' => ['label' => 'Avant', 'description' => 'Préparation de l’événement'],
+                        'pendant' => ['label' => 'Pendant', 'description' => 'Déroulement de l’événement'],
+                        'apres' => ['label' => 'Après', 'description' => 'Bilan et activités après l’événement'],
+                    ] as $key => $phaseInfo)
+                        @php($phase = $event->phases->firstWhere('phase', $key))
+                        <form class="phase-form" method="post" action="{{ route('admin.phase.save', $event) }}" enctype="multipart/form-data"
+                            data-event-phase-media-upload
+                            data-event-phase-media-upload-token-url="{{ route('admin.phase.media-upload-token', $event) }}"
+                            data-allow-form-upload-fallback="{{ app()->environment('local') ? 'true' : 'false' }}">
+                            @csrf
+                            <input type="hidden" name="phase" value="{{ $key }}">
+                            <input type="hidden" name="uploaded_media"
+                                value="{{ old('phase') === $key ? old('uploaded_media', '[]') : '[]' }}">
+                            <div class="phase-form-heading">
+                                <span class="phase-step-number">{{ $loop->iteration }}</span>
+                                <div>
+                                    <h4>{{ $phaseInfo['label'] }}</h4>
+                                    <p>{{ $phaseInfo['description'] }}</p>
+                                </div>
+                            </div>
+                            <label class="phase-input-label phase-notes-field">
+                                <span>Notes de suivi <small>(facultatif)</small></span>
+                                <textarea name="notes" rows="3" placeholder="Notes utiles pour cette étape">{{ old('phase') === $key ? old('notes', $phase?->notes) : $phase?->notes }}</textarea>
+                            </label>
+                            <label class="phase-input-label">
+                                <span>Compte rendu <small>(facultatif)</small></span>
+                                <textarea name="report" rows="3" placeholder="Résumé des actions ou de la réunion">{{ old('phase') === $key ? old('report', $phase?->report) : $phase?->report }}</textarea>
+                            </label>
+                            <label class="phase-input-label">
+                                <span>Constats <small>(facultatif)</small></span>
+                                <textarea name="observations" rows="3" placeholder="Observations et points à suivre">{{ old('phase') === $key ? old('observations', $phase?->observations) : $phase?->observations }}</textarea>
+                            </label>
+                            @if($phase?->media->isNotEmpty())
+                                <div class="phase-existing-media">
+                                    <span class="phase-existing-media-title">Médias déjà enregistrés</span>
+                                    @foreach($phase->media as $item)
+                                        <div class="phase-existing-media-item">
+                                            @include('partials.event-phase-media-item', ['item' => $item, 'event' => $event])
+                                            <label class="remove-media-label">
+                                                <input type="checkbox" name="delete_media[]" value="{{ $item->id }}">
+                                                Retirer ce média
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                            <div class="phase-upload-fields">
+                                <label class="phase-input-label">
+                                    <span>Photos, vidéos, documents ou audios</span>
+                                    <input type="file" name="media[]" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" multiple data-event-phase-media>
+                                </label>
+                                <small class="phase-upload-help">Plusieurs fichiers · 50 Mo maximum par fichier.</small>
+                                <small data-event-phase-media-upload-status role="status" aria-live="polite"></small>
+                            </div>
+                            <div class="phase-form-actions">
+                                <button class="button" type="submit">Enregistrer cette étape</button>
+                                <a class="button button-secondary phase-gallery-button" href="{{ route('events.phase', ['event' => $event, 'phase' => $key]) }}">
+                                    Voir la galerie ({{ $phase?->media->count() ?? 0 }}) ↗
+                                </a>
+                            </div>
+                        </form>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </section>
 @endsection
