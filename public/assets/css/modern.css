@@ -4930,3 +4930,423 @@ body.splash-open {
         padding-top: 6px;
     }
 }
+
+.event-form-section {
+    max-width: 1380px;
+    padding-right: clamp(18px, 4vw, 56px);
+    padding-left: clamp(18px, 4vw, 56px);
+}
+
+.event-editor {
+    width: min(100%, 1040px);
+    margin: 0 auto;
+}
+
+.event-editor-followup .phase-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 22px;
+}
+
+.event-editor-followup .phase-form {
+    height: 100%;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 16px;
+}
+
+.event-editor-followup .phase-form-heading {
+    min-height: 48px;
+}
+
+.event-editor-followup .phase-form-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.event-editor-followup .phase-input-label {
+    font-size: 13px;
+}
+
+.event-editor-followup .phase-form textarea {
+    min-height: 88px;
+    padding: 11px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.event-editor-followup .phase-form input[type="file"] {
+    min-height: 48px;
+    padding: 11px;
+    font-size: 12px;
+}
+
+.event-editor-followup .phase-upload-help {
+    font-size: 11px;
+}
+
+.event-editor-followup .phase-form-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-self: end;
+    gap: 9px;
+    margin-top: auto;
+}
+
+.event-editor-followup .phase-form-actions .button {
+    min-height: 44px;
+    padding: 9px;
+    font-size: 12px;
+}
+
+.publication-admin-list {
+    max-width: 1440px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 24px;
+}
+
+.admin-post-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.admin-post-media-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 0 clamp(16px, 3vw, 24px);
+}
+
+.admin-post-media {
+    min-width: 0;
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+}
+
+.admin-post-media:only-child {
+    grid-column: 1 / -1;
+    max-height: 460px;
+    aspect-ratio: 16 / 9;
+}
+
+.admin-post-media-grid img,
+.admin-post-media-grid video {
+    background: #10251f;
+    object-fit: contain;
+}
+
+.admin-post-card > .admin-post-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.admin-event-page {
+    display: grid;
+    grid-template-areas:
+        "main media"
+        "followup followup";
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+    align-items: center;
+    gap: 20px clamp(20px, 3vw, 34px);
+    padding: clamp(20px, 2.5vw, 30px);
+}
+
+.admin-event-page:not(.has-event-media) {
+    grid-template-areas:
+        "main"
+        "followup";
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-event-main {
+    grid-area: main;
+    min-width: 0;
+}
+
+.admin-event-page .admin-event-summary {
+    grid-template-columns: 62px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.admin-event-page .admin-event-summary .event-date {
+    width: 62px;
+    height: 66px;
+}
+
+.admin-event-page .admin-event-summary h2 {
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+
+.admin-event-page .event-admin-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.admin-event-page .event-admin-actions form {
+    margin: 0;
+}
+
+.admin-event-page .event-admin-actions .button,
+.admin-event-page .event-admin-actions button {
+    min-height: 44px;
+}
+
+.admin-event-description {
+    max-width: 68ch;
+    margin: 16px 0 0 78px;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.admin-event-page .admin-event-media-preview {
+    grid-area: media;
+    align-self: stretch;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 250px;
+    margin: 0;
+}
+
+.admin-event-page .admin-event-media-preview .event-media-image,
+.admin-event-page .admin-event-media-preview .event-media-video {
+    height: 100%;
+    max-height: 250px;
+    object-fit: contain;
+}
+
+.admin-event-page .admin-event-media-preview .event-file-preview {
+    min-height: 190px;
+}
+
+.admin-event-page .admin-event-followup-summary {
+    grid-area: followup;
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding-top: 18px;
+}
+
+.admin-event-followup-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.admin-event-page .admin-event-followup-summary .eyebrow {
+    width: auto;
+}
+
+.admin-event-page .admin-event-followup-heading a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--mint);
+    font-size: 12px;
+}
+
+.admin-event-phase-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.admin-event-phase-count {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #f8faf7;
+}
+
+.admin-event-phase-count b {
+    grid-row: span 2;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.admin-event-phase-count strong {
+    color: var(--green);
+    font: 700 17px Manrope, sans-serif;
+    text-align: right;
+}
+
+.admin-event-phase-count small {
+    color: var(--muted);
+    font-size: 10px;
+    text-align: right;
+}
+
+@media (max-width: 1100px) {
+    .event-editor-followup .phase-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .event-editor-followup .phase-form:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .event-editor-followup .phase-form-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 950px) {
+    .publication-admin-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-event-page {
+        grid-template-areas:
+            "main"
+            "media"
+            "followup";
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+    }
+
+    .admin-event-page .admin-event-summary {
+        grid-template-columns: 62px minmax(0, 1fr);
+    }
+
+    .admin-event-page .event-admin-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+        margin-top: 8px;
+        padding-left: 78px;
+    }
+
+    .admin-event-page .admin-event-media-preview {
+        justify-self: center;
+        width: min(100%, 560px);
+    }
+}
+
+@media (max-width: 680px) {
+    .event-form-section {
+        padding: 34px 16px 56px;
+    }
+
+    .event-editor {
+        padding: 22px 18px;
+        border-radius: 18px;
+    }
+
+    .event-editor-followup {
+        padding: 20px 16px;
+    }
+
+    .event-editor-followup .phase-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .event-editor-followup .phase-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        margin-top: 16px;
+    }
+
+    .event-editor-followup .phase-form:last-child {
+        grid-column: auto;
+    }
+
+    .event-editor-followup .phase-form-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .event-editor-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .publication-admin-list {
+        gap: 18px;
+    }
+
+    .admin-post-card-heading {
+        padding: 20px 18px 14px;
+    }
+
+    .admin-post-media-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        padding: 0 16px;
+    }
+
+    .admin-post-media,
+    .admin-post-media:only-child {
+        aspect-ratio: 4 / 3;
+    }
+
+    .admin-post-card-body {
+        padding: 16px 18px;
+    }
+
+    .admin-post-card > .admin-post-actions {
+        padding: 0 18px 18px;
+    }
+
+    .admin-event-page {
+        gap: 16px;
+        padding: 18px;
+    }
+
+    .admin-event-page .admin-event-summary {
+        grid-template-columns: 50px minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .admin-event-page .admin-event-summary .event-date {
+        width: 50px;
+        height: 58px;
+    }
+
+    .admin-event-page .event-admin-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding-left: 0;
+    }
+
+    .admin-event-page .event-admin-actions .button,
+    .admin-event-page .event-admin-actions form,
+    .admin-event-page .event-admin-actions button {
+        width: 100%;
+    }
+
+    .admin-event-page .event-admin-actions form {
+        grid-column: 1 / -1;
+    }
+
+    .admin-event-description {
+        margin-left: 0;
+    }
+
+    .admin-event-followup-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-event-phase-counts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 380px) {
+    .event-editor-followup .phase-form-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
